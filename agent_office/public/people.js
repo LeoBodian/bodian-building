@@ -1,5 +1,6 @@
 // The people in the office: how each role looks, and how a body sits, types, reads, celebrates and walks.
 import * as THREE from "./vendor/three.module.js";
+import { THEMES, wearOf } from "./floors.js";
 
 export const ROLES = {
   lead: { name: "Lead", job: "Plans the work, hands it out, checks it", shirt: 0x2f4b7c, hair: 0x3a2a20, skin: 0xe8b48c, usual: "opus" },
@@ -38,7 +39,13 @@ const SKINS = [0xe8b48c, 0xc98d62, 0xf0c5a0, 0xd9a077, 0xa86f4a];
 export function personOf(role, member = {}) {
   const n = [...role].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 1000003, 7);
   const drawn = ROLES[role] ?? { name: role, job: "", usual: "", shirt: SHIRTS[n % SHIRTS.length], hair: HAIRS[(n >> 3) % HAIRS.length], skin: SKINS[(n >> 5) % SKINS.length] };
-  return { ...drawn, name: member.name || drawn.name, job: member.job || drawn.job, usual: member.model || drawn.usual, dept: member.dept || "" };
+  // A look chosen in the builder: colours as #rrggbb, and the pieces worn. The hub checked them; this only converts.
+  const look = member.look ?? {};
+  const hex = (value, fallback) => (typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? parseInt(value.slice(1), 16) : fallback);
+  return {
+    ...drawn, name: member.name || drawn.name, job: member.job || drawn.job, usual: member.model || drawn.usual, dept: member.dept || "",
+    shirt: hex(look.shirt, drawn.shirt), hair: hex(look.hair, drawn.hair), skin: hex(look.skin, drawn.skin), ...(Array.isArray(look.wear) ? { wear: look.wear } : {}),
+  };
 }
 
 const cache = new Map();
@@ -104,48 +111,114 @@ function badge(body, color) {
   mesh(softBox(0.07, 0.035, 0.022, 0.005), color, 0, 0.2, 0.238, body);
 }
 
-// What a company's people wear on top of their role's own outfit, by the floor's theme. Not everybody gets the big
-// piece: a role that is not named here gets the small one. Visitors are not staff.
+// The pieces in floors.js PIECES, drawn on top of the role's own outfit. Each gets the head, the body, the person's
+// colours, the role and the floor's theme, for the pieces that take their colour from it.
 const HATS = { lead: [0x3a2560, 0xc4573a], designer: [0x24506e, 0xf0c34a], assistant: [0x2c5a45, 0xf0c34a] };
-const WEAR = {
-  witches(role, head, body) {
-    if (role === "rules") return; // has a hat of its own
-    if (Object.hasOwn(HATS, role)) { witchHat(head, ...HATS[role]); return; }
-    // The house scarf: purple and gold.
-    for (let i = 0; i < 12; i += 1) {
-      mesh(new THREE.TorusGeometry(0.185, 0.055, 8, 4, Math.PI / 6), i % 2 ? 0xf0c34a : 0x6a3fa0, 0, 0.46, 0, body).rotation.set(Math.PI / 2, 0, (i * Math.PI) / 6);
-    }
-    [0x6a3fa0, 0xf0c34a, 0x6a3fa0].forEach((color, i) => mesh(softBox(0.1, 0.08, 0.04, 0.01), color, 0.1, 0.38 - i * 0.075, 0.24, body));
+const LEAFY = [0x5e9e57, 0x3f7d4a, 0x7fb865, 0x2f8f5b];
+const bandOf = (theme, fallback) => THEMES[theme]?.band ?? fallback;
+function scarf(body, colors) {
+  for (let i = 0; i < 12; i += 1) {
+    mesh(new THREE.TorusGeometry(0.185, 0.055, 8, 4, Math.PI / 6), colors[i % 2], 0, 0.46, 0, body).rotation.set(Math.PI / 2, 0, (i * Math.PI) / 6);
+  }
+  [colors[0], colors[1], colors[0]].forEach((color, i) => mesh(softBox(0.1, 0.08, 0.04, 0.01), color, 0.1, 0.38 - i * 0.075, 0.24, body));
+}
+function headband(head, color = 0x2b2d33) {
+  mesh(new THREE.TorusGeometry(0.28, 0.02, 8, 24), color, 0, 0.13, 0, head).rotation.x = Math.PI / 2 + 0.1;
+}
+function brimHat(head, color, band, brim = 0.42, crown = 0.2) {
+  mesh(new THREE.CylinderGeometry(brim, brim + 0.01, 0.025, 28), color, 0, 0.16, -0.02, head);
+  mesh(new THREE.CylinderGeometry(crown + 0.02, 0.255, 0.17, 24), color, 0, 0.25, -0.02, head);
+  mesh(new THREE.CylinderGeometry(0.258, 0.258, 0.045, 24), band, 0, 0.19, -0.02, head);
+}
+const PIECE = {
+  "witch-hat": (head, body, look, role) => witchHat(head, ...(HATS[role] ?? HATS.lead)),
+  "house-scarf": (head, body) => scarf(body, [0x6a3fa0, 0xf0c34a]),
+  apron(head, body) {
+    wrap(body, 0x17855a, 0.16, 0.34, -1.25, 2.5);
+    for (const side of [-1, 1]) mesh(softBox(0.04, 0.2, 0.02, 0.008), 0x17855a, side * 0.12, 0.4, 0.17, body).rotation.x = -0.6;
+    wrap(body, 0xfffaf0, 0.15, 0.1, -0.45, 0.9, 0.012);
   },
-  laundry(role, head, body) {
-    if (["billing", "chat", "ui"].includes(role)) {
-      // The shop's apron.
-      wrap(body, 0x17855a, 0.16, 0.34, -1.25, 2.5);
-      for (const side of [-1, 1]) mesh(softBox(0.04, 0.2, 0.02, 0.008), 0x17855a, side * 0.12, 0.4, 0.17, body).rotation.x = -0.6;
-      wrap(body, 0xfffaf0, 0.15, 0.1, -0.45, 0.9, 0.012);
-      return;
-    }
-    // A clean towel over the shoulder, on the side that shows.
+  // A clean towel over the shoulder, on the side that shows.
+  towel(head, body) {
     const towel = pivot(body, 0.17, 0.42, 0.02);
     towel.rotation.z = -0.4;
     mesh(softBox(0.17, 0.05, 0.4, 0.02), 0xfffaf0, 0, 0.03, 0, towel);
     for (const z of [-0.2, 0.2]) mesh(softBox(0.17, 0.27, 0.05, 0.02), 0xfffaf0, 0, -0.09, z, towel);
     mesh(softBox(0.175, 0.045, 0.056, 0.01), 0x17855a, 0, -0.16, 0.2, towel);
-    if (role === "ops" || role === "reviewer") {
-      // A bandana, knotted at the back.
-      const cloth = mesh(new THREE.SphereGeometry(0.3, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), 0x17855a, 0, 0.05, -0.02, head);
-      cloth.rotation.x = -0.22;
-      for (const x of [-0.06, 0.06]) mesh(softBox(0.06, 0.15, 0.03, 0.01), 0x17855a, x, 0.0, -0.33, head).rotation.z = x * 6;
-      for (const [x, y, z] of [[0, 0.22, 0.2], [0.16, 0.23, 0.1], [-0.16, 0.23, 0.1], [0.08, 0.33, 0], [0.24, 0.16, -0.06]]) ball(head, 0xfffaf0, 0.028, x, y, z);
-    }
   },
-  hub(role, head, body, look) {
-    if (role === "lead") { hardHat(head, 0xfffaf0); return; }
-    if (!["ops", "developer", "ui"].includes(role)) { badge(body, look.shirt); return; }
-    // The people who build the building: a bright vest, open at the front.
+  // Knotted at the back.
+  bandana(head) {
+    const cloth = mesh(new THREE.SphereGeometry(0.3, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), 0x17855a, 0, 0.05, -0.02, head);
+    cloth.rotation.x = -0.22;
+    for (const x of [-0.06, 0.06]) mesh(softBox(0.06, 0.15, 0.03, 0.01), 0x17855a, x, 0.0, -0.33, head).rotation.z = x * 6;
+    for (const [x, y, z] of [[0, 0.22, 0.2], [0.16, 0.23, 0.1], [-0.16, 0.23, 0.1], [0.08, 0.33, 0], [0.24, 0.16, -0.06]]) ball(head, 0xfffaf0, 0.028, x, y, z);
+  },
+  // Bright, open at the front.
+  vest(head, body) {
     wrap(body, 0xf2762e, 0.2, 0.36, 0.22, Math.PI * 2 - 0.44);
     for (const y of [0.13, 0.25]) wrap(body, 0xf4f1c6, y, 0.045, 0.22, Math.PI * 2 - 0.44, 0.008);
-    if (role === "ops") hardHat(head);
+  },
+  "hard-hat": (head, body, look, role) => hardHat(head, role === "lead" ? 0xfffaf0 : 0xf2c21b),
+  badge: (head, body, look) => badge(body, look.shirt),
+  antennae(head) {
+    headband(head, 0x3a2a20);
+    for (const x of [-0.09, 0.09]) {
+      const stalk = pivot(head, x, 0.27, 0.06);
+      stalk.rotation.set(0.35, 0, -x * 3.2);
+      mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.24, 8), 0x3a2a20, 0, 0.12, 0, stalk);
+      const tip = pivot(stalk, 0, 0.24, 0);
+      tip.rotation.x = 0.7;
+      mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.12, 8), 0x3a2a20, 0, 0.06, 0, tip);
+      ball(tip, 0x3a2a20, 0.042, 0, 0.13, 0);
+    }
+  },
+  // A helmet with a lamp that is on.
+  "miner-lamp"(head) {
+    mesh(new THREE.SphereGeometry(0.295, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), 0xd9a21b, 0, 0.06, -0.01, head);
+    mesh(new THREE.TorusGeometry(0.29, 0.03, 8, 24), 0xb3801a, 0, 0.06, -0.01, head).rotation.x = Math.PI / 2;
+    mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.09, 16), 0x5a4636, 0, 0.21, 0.26, head).rotation.x = Math.PI / 2 - 0.3;
+    mesh(new THREE.CircleGeometry(0.058, 16), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }), 0, 0.225, 0.31, head).rotation.x = -0.3;
+  },
+  "beekeeper-hat"(head) {
+    brimHat(head, 0xf2ead8, 0xe0a21b, 0.44, 0.19);
+    // The veil hangs from the brim, thin enough to see the face.
+    mesh(new THREE.CylinderGeometry(0.4, 0.42, 0.34, 28, 1, true), paint(0xfffaf0, { transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }), 0, -0.01, -0.02, head).castShadow = false;
+  },
+  "bee-stripes"(head, body) {
+    wrap(body, 0xf0c34a, 0.2, 0.4, 0, Math.PI * 2, 0.004);
+    for (const y of [0.06, 0.2, 0.34]) wrap(body, 0x2b2620, y, 0.06, 0, Math.PI * 2, 0.01);
+  },
+  "leaf-crown"(head) {
+    for (let i = 0; i < 14; i += 1) {
+      const a = (i / 14) * Math.PI * 2;
+      const leaf = ball(head, LEAFY[i % 4], 0.07, Math.sin(a) * 0.27, 0.16 + (i % 2) * 0.02, Math.cos(a) * 0.27 - 0.02, 1.5);
+      leaf.rotation.set(Math.cos(a) * 0.5, 0, -Math.sin(a) * 0.5);
+    }
+    for (const a of [0.5, 1.2]) ball(head, 0xe0589a, 0.035, Math.sin(a) * 0.3, 0.2, Math.cos(a) * 0.3);
+  },
+  "explorer-hat": (head) => brimHat(head, 0xcdb48a, 0x6f4a2e, 0.45, 0.21),
+  neckerchief(head, body, look, role, theme) {
+    const color = bandOf(theme, 0xc4573a);
+    mesh(new THREE.TorusGeometry(0.19, 0.04, 8, 20), color, 0, 0.46, 0, body).rotation.x = Math.PI / 2;
+    const tip = mesh(new THREE.ConeGeometry(0.11, 0.18, 3), color, 0, 0.36, 0.2, body);
+    tip.rotation.set(Math.PI - 0.3, Math.PI / 6, 0);
+    tip.scale.z = 0.35;
+    ball(body, 0xfffaf0, 0.03, 0, 0.43, 0.22);
+  },
+  "knit-scarf": (head, body) => scarf(body, [0x7a5a3f, 0x5e7d4a]),
+  "bobble-hat"(head) {
+    mesh(new THREE.SphereGeometry(0.295, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), 0x5e7d4a, 0, 0.07, -0.01, head);
+    mesh(new THREE.TorusGeometry(0.285, 0.05, 10, 24), 0xe9d8c4, 0, 0.08, -0.01, head).rotation.x = Math.PI / 2;
+    ball(head, 0xfffaf0, 0.085, 0, 0.38, -0.01);
+  },
+  "bunny-ears"(head, body, look) {
+    headband(head, 0xfffaf0);
+    for (const x of [-0.11, 0.11]) {
+      const ear = pivot(head, x, 0.27, -0.02);
+      ear.rotation.z = -x * 2.2;
+      ball(ear, look.hair, 0.065, 0, 0.17, 0, 2.7);
+      ball(ear, 0xf2b8b8, 0.038, 0, 0.16, 0.035, 2.6);
+    }
   },
 };
 
@@ -305,8 +378,10 @@ export function createPerson(role, look = personOf(role), theme = "") {
     mesh(softBox(0.15, 0.09, 0.26, 0.035), 0xf5efe3, 0, -0.22, 0.05, knee);
     return { hip, knee, side };
   });
-  dress(role, head, body, look);
-  if (role !== "visitor" && Object.hasOwn(WEAR, theme)) WEAR[theme](role, head, body, look);
+  for (const piece of wearOf(theme, role, look.wear)) {
+    if (piece === "own") dress(role, head, body, look);
+    else if (Object.hasOwn(PIECE, piece)) PIECE[piece](head, body, look, role, theme);
+  }
 
   const mug = new THREE.Group();
   mesh(new THREE.CylinderGeometry(0.055, 0.048, 0.11, 14), 0xfff3dc, 0, 0, 0, mug);

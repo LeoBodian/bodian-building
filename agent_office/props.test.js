@@ -7,8 +7,8 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { createMcp } = require("./mcp");
 const { Registry, Refused, furniture } = require("./registry");
-const { COLORS, MAX_DECOR, PROPS, decorOf, placeDecor } = require("./public/decor.js");
-const { THEMES, layoutOf } = require("./public/floors.js");
+const { COLORS, MAX_DECOR, PROPS, arrange, decorOf, placeDecor } = require("./public/decor.js");
+const { PIECES, THEMES, layoutOf, wearOf } = require("./public/floors.js");
 
 const floors = JSON.parse(fs.readFileSync(path.join(__dirname, "floors.json"), "utf8"));
 const teams = [...floors.map((f) => f.team), [], [{ role: "qa" }], Array.from({ length: 10 }, (_, i) => ({ role: `r${i}` })), Array.from({ length: 18 }, (_, i) => ({ role: i ? `r${i}` : "qa" })), Array.from({ length: 9 }, (_, i) => ({ role: `r${i}` })),
@@ -155,4 +155,66 @@ test("the furniture that comes with the colours fits the floors that have them",
     assert.ok(Object.hasOwn(THEMES, floor.theme));
     assert.deepEqual(placeDecor(layoutOf(floor.team), decorOf(floor)).left, [], floor.id);
   }
+});
+
+test("each company dresses its people by its theme, never a hat on a hat", () => {
+  // The looks from before pieces had names stay as they were.
+  assert.deepEqual(wearOf("witches", "lead"), ["own", "witch-hat"]);
+  assert.deepEqual(wearOf("witches", "rules"), ["own"]);
+  assert.deepEqual(wearOf("witches", "qa"), ["own", "house-scarf"]);
+  assert.deepEqual(wearOf("laundry", "billing"), ["own", "apron"]);
+  assert.deepEqual(wearOf("laundry", "ops"), ["own", "towel", "bandana"]);
+  assert.deepEqual(wearOf("hub", "ops"), ["own", "vest", "hard-hat"]);
+  assert.deepEqual(wearOf("hub", "qa"), ["own", "badge"]);
+  assert.deepEqual(wearOf("garden", "developer"), ["own"]);
+  assert.deepEqual(wearOf("antfarm", "visitor"), ["own"]);
+  // What was chosen wins, and only known pieces are worn.
+  assert.deepEqual(wearOf("hub", "qa", ["antennae", "nonsense", "own"]), ["antennae", "own"]);
+  assert.deepEqual(wearOf("hub", "qa", []), []);
+  const hats = new Set(["witch-hat", "bandana", "hard-hat", "antennae", "miner-lamp", "beekeeper-hat", "leaf-crown", "explorer-hat", "bobble-hat", "bunny-ears"]);
+  for (const theme of ["antfarm", "beehive", "treehouse", "burrow"]) {
+    const lead = wearOf(theme, "lead");
+    assert.ok(lead.length === 2 && hats.has(lead[1]), theme);
+    for (const role of ["developer", "ui", "qa", "assistant", "ops", "tester", "writer", "designer", "sound", "data"]) {
+      const worn = wearOf(theme, role);
+      assert.equal(worn[0], "own");
+      assert.ok(worn.every((p) => Object.hasOwn(PIECES, p)), `${theme} ${role}`);
+      // tester, designer and the rest wear something on their head already.
+      if (["developer", "ui", "tester", "designer", "sound"].includes(role)) assert.ok(!worn.some((p) => hats.has(p)), `${theme} ${role}: ${worn}`);
+    }
+  }
+});
+
+test("a dragged thing goes to the free spot nearest where it was dropped, and auto arrange lets it go", () => {
+  const layout = layoutOf([{ role: "developer" }, { role: "ui" }]);
+  const [here] = placeDecor(layout, [{ prop: "plant", at: [-4, 3] }]).placed;
+  assert.ok(Math.hypot(here.x + 4, here.z - 3) < 0.25, JSON.stringify(here));
+  // On a desk, it moves off it; far outside the room, it stays inside.
+  const [desk] = Object.values(layout.seats);
+  const [moved] = placeDecor(layout, [{ prop: "plant", at: desk }]).placed;
+  assert.ok(Math.hypot(moved.x - desk[0], moved.z - desk[1]) > 0.8);
+  const [kept] = placeDecor(layout, [{ prop: "sofa", at: [29, 29] }]).placed;
+  assert.ok(Math.abs(kept.x) < layout.room.w / 2 && Math.abs(kept.z) < layout.room.d / 2);
+  assert.deepEqual(placeDecor(layout, [{ prop: "nothing" }, { prop: "cat" }]).placed.map((p) => p.index), [1]);
+  const tidy = arrange([{ prop: "sofa", at: [1, 1], color: "teal" }, { prop: "plant", near: "door" }, { prop: "plant" }, { prop: "poster", text: "Hi" }, { prop: "fridge" }]);
+  assert.deepEqual(tidy, [{ prop: "sofa", color: "teal", near: "front" }, { prop: "plant", near: "left" }, { prop: "plant", near: "front" }, { prop: "poster", text: "Hi", near: "back" }, { prop: "fridge", near: "right" }]);
+  assert.equal(placeDecor(layout, tidy).left.length, 0);
+});
+
+test("every outfit piece can be worn, on every role, alone or together", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hub-wear-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const from of ["public", "vendor"]) fs.cpSync(path.join(__dirname, from), from === "public" ? dir : path.join(dir, "vendor"), { recursive: true });
+  const { createPerson, personOf } = await import(pathToFileURL(path.join(dir, "people.js")).href);
+  const count = (root) => { let n = 0; root.traverse(() => { n += 1; }); return n; };
+  const bare = count(createPerson("developer", { ...personOf("developer"), wear: [] }, "hub").root);
+  for (const piece of Object.keys(PIECES)) {
+    for (const role of ["lead", "developer", "qa", "visitor", "made-up"]) {
+      const look = personOf(role, { look: { shirt: "#123456", wear: [piece] } });
+      assert.equal(look.shirt, 0x123456);
+      const person = createPerson(role, look, "antfarm");
+      if (role === "developer") assert.ok(count(person.root) > bare, piece + " draws nothing");
+    }
+  }
+  createPerson("ui", personOf("ui", { look: { wear: Object.keys(PIECES).slice(0, 4) } }), "witches");
 });

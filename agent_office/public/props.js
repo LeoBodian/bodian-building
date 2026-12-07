@@ -544,6 +544,103 @@ const BUILD = {
     });
   },
 
+  "ant-farm"(g, c) {
+    mesh(softBox(1.2, 0.45, 0.45, 0.04), c, 0, 0.225, 0, g);
+    // The frame, the sand behind glass, and its tunnels.
+    for (const x of [-0.56, 0.56]) mesh(softBox(0.06, 0.86, 0.2, 0.015), shade(c, 0.8), x, 0.88, 0, g);
+    mesh(softBox(1.18, 0.06, 0.2, 0.015), shade(c, 0.8), 0, 1.32, 0, g);
+    mesh(slab(1.06, 0.82, 0.12), 0xe0c295, 0, 0.87, 0, g);
+    mesh(slab(1.06, 0.1, 0.122), 0x7fb865, 0, 1.23, 0, g);
+    const tunnel = 0x6b4a2e;
+    for (const [x, y, w, turn] of [[-0.3, 1.0, 0.36, 0.5], [0.05, 0.86, 0.5, -0.2], [0.3, 0.68, 0.34, 0.7], [-0.25, 0.66, 0.3, -0.4], [0.38, 1.05, 0.26, -0.9], [-0.05, 0.56, 0.26, 0]]) {
+      mesh(slab(w, 0.035, 0.124), tunnel, x, y, 0, g).rotation.z = turn;
+    }
+    for (const [x, y] of [[-0.15, 0.6], [0.2, 0.62], [-0.44, 0.92], [0.12, 0.92]]) mesh(slab(0.12, 0.08, 0.124), tunnel, x, y, 0, g);
+    for (const [x, y] of [[-0.38, 1.08], [-0.1, 0.89], [0.18, 0.8], [0.35, 0.69], [-0.2, 0.62], [0.42, 1.12], [0, 1.28]]) {
+      for (const dx of [-0.018, 0.012]) ball(g, 0x221d1d, 0.016, x + dx, y, 0.064, 0.8, MINI);
+    }
+    mesh(slab(1.06, 0.82, 0.01), new THREE.MeshLambertMaterial({ color: 0xdff2f7, transparent: true, opacity: 0.18 }), 0, 0.87, 0.09, g).castShadow = false;
+  },
+
+  beehive(g, c) {
+    for (const [x, z] of [[-0.3, -0.24], [0.3, -0.24], [-0.3, 0.24], [0.3, 0.24]]) mesh(softBox(0.07, 0.24, 0.07, 0.015), 0x8c5a3c, x, 0.12, z, g);
+    for (let i = 0; i < 3; i += 1) {
+      mesh(softBox(0.7, 0.27, 0.6, 0.03), i % 2 ? shade(c, 0.88) : c, 0, 0.375 + i * 0.28, 0, g);
+      mesh(slab(0.24, 0.012, 0.02), shade(c, 0.6), 0, 0.42 + i * 0.28, 0.305, g);
+    }
+    mesh(softBox(0.8, 0.07, 0.7, 0.025), 0xfffaf0, 0, 1.2, 0, g);
+    mesh(slab(0.3, 0.035, 0.03), 0x2b2620, 0, 0.27, 0.3, g);
+    for (const [x, y, z] of [[0.3, 0.95, 0.31], [-0.3, 1.27, 0.24], [0.15, 1.25, 0.3], [0.33, 0.55, 0.3]]) {
+      ball(g, 0xf0c34a, 0.045, x, y, z, 0.8, MINI);
+      mesh(slab(0.018, 0.07, 0.07), 0x2b2620, x, y, z, g);
+      for (const side of [-1, 1]) ball(g, new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }), 0.03, x + side * 0.02, y + 0.045, z, 0.5, MINI).castShadow = false;
+    }
+  },
+
+  hammock(g, c) {
+    for (const x of [-0.95, 0.95]) {
+      mesh(cyl(0.05, 0.06, 1.2, 12), 0x8c5a3c, x, 0.6, 0, g);
+      mesh(softBox(0.22, 0.05, 0.3, 0.015), 0x6f4a2e, x, 0.025, 0, g);
+      ball(g, 0x6f4a2e, 0.06, x, 1.2, 0, 0.6, MINI);
+    }
+    // The cloth sags between the posts, in strips, and ropes tie its ends on.
+    const sag = (x) => 0.6 + (x / 0.78) ** 2 * 0.36;
+    for (let i = -6; i <= 6; i += 1) {
+      const x = i * 0.13;
+      const strip = mesh(slab(0.14, 0.025, 0.6), i % 2 ? shade(c, 0.86) : c, x, sag(x), 0, g);
+      strip.rotation.z = Math.atan((2 * x * 0.36) / 0.78 ** 2);
+    }
+    for (const side of [-1, 1]) for (const z of [-0.2, 0.2]) {
+      const rope = mesh(slab(0.2, 0.015, 0.015), 0xe9d4ab, side * 0.86, 1.02, z * 0.5, g);
+      rope.rotation.set(0, side * z * 1.2, side * 0.6);
+    }
+    ball(g, 0xfffaf0, 0.15, -0.45, 0.82, 0, 0.5);
+  },
+
+  "mushroom-lamp"(g, c) {
+    mesh(cyl(0.11, 0.15, 0.85, 18), 0xf2ead8, 0, 0.425, 0, g);
+    mesh(cyl(0.2, 0.24, 0.06, 20), 0x7fb865, 0, 0.03, 0, g);
+    const cap = mesh(new THREE.SphereGeometry(0.34, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), c, 0, 0.82, 0, g);
+    cap.scale.y = 0.85;
+    mesh(new THREE.CircleGeometry(0.33, 28), new THREE.MeshBasicMaterial({ color: 0xffe9a8 }), 0, 0.815, 0, g).rotation.x = Math.PI / 2;
+    for (const [a, r, y] of [[0.3, 0.2, 1.05], [2.1, 0.22, 1.02], [4, 0.18, 1.06], [5.3, 0.27, 0.96], [1.2, 0.28, 0.95], [3.1, 0.3, 0.92]]) {
+      ball(g, 0xfffaf0, 0.045, Math.cos(a) * r, y, Math.sin(a) * r, 0.5, MINI);
+    }
+  },
+
+  "log-pile"(g, c) {
+    let i = 0;
+    for (const [row, count] of [[0, 3], [1, 2], [2, 1]]) {
+      for (let k = 0; k < count; k += 1) {
+        const z = (k - (count - 1) / 2) * 0.19;
+        const y = 0.1 + row * 0.165;
+        mesh(cyl(0.095, 0.095, 1.2, 14), i % 2 ? shade(c, 0.85) : c, 0, y, z, g).rotation.z = Math.PI / 2;
+        for (const x of [-0.601, 0.601]) mesh(new THREE.CircleGeometry(0.085, 14), 0xe0c295, x, y, z, g).rotation.y = x * (Math.PI / 2 / 0.601);
+        i += 1;
+      }
+    }
+  },
+
+  "honeycomb-shelf"(g, c) {
+    const cell = new THREE.CylinderGeometry(0.14, 0.14, 0.16, 6);
+    const r = 0.14;
+    for (let row = 0; row < 4; row += 1) {
+      const count = row % 2 ? 3 : 4;
+      for (let k = 0; k < count; k += 1) {
+        const x = (k - (count - 1) / 2) * r * Math.sqrt(3) * 1.02;
+        const y = -0.32 + row * r * 1.52;
+        const m = mesh(cell, c, x, y, 0.075, g);
+        m.rotation.set(Math.PI / 2, Math.PI / 6, 0);
+        mesh(new THREE.CircleGeometry(0.1, 6), shade(c, 0.55), x, y, 0.156, g).rotation.z = Math.PI / 6;
+        if ((row * 3 + k) % 3 !== 1) {
+          mesh(cyl(0.05, 0.05, 0.09, 12), 0xfff3dc, x, y - 0.03, 0.1, g);
+          mesh(cyl(0.048, 0.048, 0.06, 12), 0xe0a21b, x, y - 0.045, 0.101, g);
+          mesh(cyl(0.055, 0.055, 0.02, 12), 0xc4573a, x, y + 0.025, 0.1, g);
+        }
+      }
+    }
+  },
+
   poster(g, c, text, textures) {
     mesh(softBox(0.9, 1.2, 0.02, 0.01), 0xfffaf0, 0, 0, 0.01, g);
     const texture = canvasOf(textures, 384, 512, (ctx, w, h) => {

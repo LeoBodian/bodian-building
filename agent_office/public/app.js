@@ -2,9 +2,9 @@
 // All text goes in as text, never as HTML.
 import { personOf } from "./people.js";
 import { layoutOf, themeOf, tonesOf } from "./floors.js";
-import { decorOf } from "./decor.js";
 import { createBuilding } from "./building.js";
 import { createScene } from "./scene.js";
+import { createBuilder } from "./builder.js";
 import { demoState } from "./demo.js";
 
 const $ = (id) => document.getElementById(id);
@@ -61,7 +61,9 @@ const day = (at) => new Date(at).toLocaleString([], { day: "numeric", month: "sh
 const stateOf = (status) => STATE[status] ?? [String(status), ""];
 const hasDesk = (role) => role !== "visitor" && Object.hasOwn(desks, role);
 // Who sits at a desk on this floor: the team says the name, the job and the usual model.
-const who = (role) => personOf(hasDesk(role) ? role : "visitor", def?.team.find((m) => m.role === role));
+// In Builder mode the team is the one being changed, so a new name shows at once.
+const team = () => (def ? builder.plan(def).team : []);
+const who = (role) => personOf(hasDesk(role) ? role : "visitor", team().find((m) => m.role === role));
 const visitorName = (task) => (task.agentType === "general-purpose" ? "Visitor" : task.agentType);
 // The department a role sits in on this floor, as the layout placed it; empty on a floor without any.
 const deptName = (role) => layout.depts.find((d) => d.roles.includes(role))?.name ?? "";
@@ -165,7 +167,7 @@ function drawLabels(views, now) {
     let node = labels.get(v.key);
     if (!node) {
       node = el("button", { type: "button", className: "label" }, el("b"), el("span", { className: "model" }), el("span", { className: "now" }));
-      node.addEventListener("click", () => select({ desk: v.key }));
+      node.addEventListener("click", () => (builder.on ? builder.pickPerson(v.key) : select({ desk: v.key })));
       labels.set(v.key, node);
       $("labels").append(node);
     }
@@ -314,8 +316,10 @@ function render(update = { folders: [], bubbles: [] }) {
   drawDepts();
   drawLabels(views, now);
   // Rebuild only when something reads differently, and keep keyboard focus on the same card.
+  // Builder mode draws its own panel there.
   const wrap = el("div", {}, ...nodes.filter(Boolean));
-  if (wrap.innerHTML !== drawnSide) {
+  if (builder.on) drawnSide = "";
+  else if (wrap.innerHTML !== drawnSide) {
     drawnSide = wrap.innerHTML;
     const focus = document.activeElement?.dataset?.focus;
     $("side").replaceChildren(...wrap.childNodes);
@@ -324,9 +328,10 @@ function render(update = { folders: [], bubbles: [] }) {
   if (!def) return;
   $("last").textContent = snapshot.lastEventAt ? `${def.name}: last activity ${span(now - snapshot.lastEventAt)} ago. Lead: ${leadText()}` : `${def.name}: no activity in the last 24 hours`;
   const level = state.floors.indexOf(def);
+  const plan = builder.plan(def);
   office?.update({
     desks: views, counts: snapshot.counts, still: !$("motion").checked, first, ...(update === "diff" ? {} : update),
-    floor: { id: def.id, level, name: def.name, theme: themeOf(def), team: def.team, decor: decorOf(def), key: JSON.stringify([def.name, def.theme, def.team, def.decor]) },
+    floor: { id: def.id, level, name: def.name, theme: themeOf(def), team: plan.team, decor: plan.decor, lead: plan.lead, key: JSON.stringify([def.name, def.theme, plan.team, plan.decor, plan.lead]) },
   });
   first = false;
 }
@@ -343,12 +348,14 @@ function arrive(id) {
 
 function goTo(id) {
   if (id === floor || !state?.floors.some((f) => f.id === id)) return;
+  if (!builder.canLeave()) { history.replaceState(null, "", `#${floor}`); return; }
   history.replaceState(null, "", `#${id}`);
   arrive(id);
   receive(state);
 }
 addEventListener("hashchange", () => goTo(location.hash.slice(1)));
 const building = createBuilding($("building"), { onPick: goTo });
+const builder = createBuilder({ side: $("side"), button: $("build"), demo, onChange: () => { drawnSide = ""; render(); } });
 
 function receive(next) {
   state = next;
@@ -359,6 +366,7 @@ function receive(next) {
   if (shape !== laidFor) { laidFor = shape; layout = layoutOf(def?.team ?? []); }
   desks = layout.seats;
   snapshot = def?.state ?? NOBODY;
+  builder.sync(def);
   if (!demo) {
     if (state.hub === "down") setLink("Live on this PC. The hub cannot be reached", "down");
     else if (def?.state && def.offline) setLink("This floor's PC is not sending", "down");
@@ -378,7 +386,10 @@ $("motion").addEventListener("change", () => render());
 
 try {
   office = createScene($("room"), {
-    onPick: (key) => { if (labels.has(key)) select({ desk: key }); },
+    onPick: (key) => { if (builder.on) builder.pickPerson(key); else if (labels.has(key)) select({ desk: key }); },
+    building: () => builder.on,
+    onPickProp: (index) => builder.pickItem(index),
+    onDropProp: (index, x, z) => builder.move(index, x, z),
     onFocus: (key) => { for (const [id, chip] of chips) chip.setAttribute("aria-pressed", String(id === key)); },
     onFrame: (spots) => {
       for (const [key, node] of labels) if (spots[key]) node.style.transform = `translate(${Math.round(spots[key].x)}px, ${Math.round(spots[key].y)}px) translate(-50%, 0)`;

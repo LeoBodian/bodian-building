@@ -40,6 +40,7 @@ const STATIC = {
   "/floors.js": ["public/floors.js", "text/javascript"],
   "/decor.js": ["public/decor.js", "text/javascript"],
   "/props.js": ["public/props.js", "text/javascript"],
+  "/builder.js": ["public/builder.js", "text/javascript"],
   "/vendor/three.module.js": ["vendor/three.module.js", "text/javascript"],
   "/vendor/three.core.js": ["vendor/three.core.js", "text/javascript"],
 };
@@ -238,6 +239,7 @@ function createServer({ registry = new Registry(), token = "", runs = runsDir(),
   // Reporting to a hub: its list of floors becomes this PC's list, and this PC's pictures go there.
   let busy = false;
   let pulledAt = 0;
+  let pullSoon = false;
   let sentAt = 0;
   let lastSent = "";
   const ask = async (method, url, body) => {
@@ -250,7 +252,8 @@ function createServer({ registry = new Registry(), token = "", runs = runsDir(),
     busy = true;
     try {
       const now = Date.now();
-      if (now - pulledAt > 10 * 1000) {
+      if (pullSoon || now - pulledAt > 10 * 1000) {
+        pullSoon = false; // a change saved while this pull is under way asks for the next one
         const { floors, reported } = await ask("GET", "/api/registry");
         if (registry.replace(floors)) registry.save();
         update(); // a new floor is read before anything is sent, or every floor would go out empty for a moment
@@ -295,9 +298,29 @@ function createServer({ registry = new Registry(), token = "", runs = runsDir(),
     const url = req.url.split("?")[0];
     try {
       if (url === "/mcp") {
-        // A PC that reports to a hub holds a copy of the hub's list; changing the copy would change nothing.
-        if (hub) return send(404, "text/plain", `this office reports to ${hub}; connect to its /mcp`);
         if (req.method !== "POST") return send(405, "text/plain", "POST only", { Allow: "POST" });
+        // A PC that reports to a hub holds a copy of the hub's list; changing the copy would change nothing. So what the
+        // page's builder saves goes on to the hub, with the token the person typed: never this PC's own.
+        if (hub) {
+          const given = String(req.headers.authorization ?? "");
+          if (!/^Bearer\s+[\w.~+/=-]{1,200}$/i.test(given)) return send(401, "text/plain", "the hub token is needed", { "WWW-Authenticate": "Bearer" });
+          const body = JSON.stringify(await readBody(req));
+          const answer = await fetch(`${hub.replace(/\/+$/, "")}/mcp`, {
+            method: "POST", body, redirect: "error", signal: AbortSignal.timeout(8000),
+            headers: { Authorization: given, "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+          });
+          // A hub that answers far too much is cut off as it comes, not after all of it has been held here.
+          const parts = [];
+          let size = 0;
+          for await (const part of answer.body ?? []) {
+            parts.push(part);
+            size += part.length;
+            if (size >= MAX_BODY) break;
+          }
+          const text = Buffer.concat(parts).subarray(0, MAX_BODY).toString("utf8");
+          pullSoon = true; // so the change comes back with the next look at the hub
+          return send(answer.status, answer.headers.get("content-type")?.startsWith("application/json") ? "application/json" : "text/plain", text);
+        }
         if (!allowed(req)) return send(401, "text/plain", "the hub token is needed", { "WWW-Authenticate": "Bearer" });
         const reply = mcp.handle(await readBody(req));
         update();

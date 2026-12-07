@@ -35,6 +35,11 @@ export const PROPS = {
   planter: { w: 1.6, d: 0.5, h: 0.95, color: "brown", what: "a long wooden planter full of herbs and flowers" },
   "solar-panel": { w: 1.6, d: 0.9, h: 1.25, color: "brown", what: "a tilted solar panel on a wooden stand" },
   "wind-turbine": { w: 0.9, d: 0.6, h: 1.9, color: "white", what: "a small white wind turbine in a bed of grass" },
+  "ant-farm": { w: 1.2, d: 0.45, h: 1.35, color: "brown", what: "a glass ant farm with tunnels, on a stand" },
+  beehive: { w: 0.8, d: 0.7, h: 1.3, color: "yellow", what: "a stack of beehive boxes with a few bees" },
+  hammock: { w: 2.2, d: 0.9, h: 1.25, color: "green", what: "a rope hammock between two posts" },
+  "mushroom-lamp": { w: 0.7, d: 0.7, h: 1.35, color: "red", what: "a big spotted mushroom that glows" },
+  "log-pile": { w: 1.3, d: 0.6, h: 0.75, color: "brown", what: "a neat pile of logs" },
   poster: { wall: true, w: 0.9, h: 1.2, y: 2.05, color: "orange", text: true, what: "a wall poster with a few words" },
   "neon-sign": { wall: true, w: 2.1, h: 0.6, y: 2.45, color: "pink", text: true, what: "a glowing sign with a few words" },
   banner: { wall: true, w: 0.65, h: 1.5, y: 2.05, color: "red", text: true, what: "a long hanging banner with one short word" },
@@ -42,6 +47,7 @@ export const PROPS = {
   "wall-screen": { wall: true, w: 1.8, h: 1.05, y: 2.1, color: "blue", what: "a big screen with charts" },
   "living-wall": { wall: true, w: 2.7, h: 1.5, y: 2.05, color: "brown", what: "a wall garden in a wooden frame" },
   "hanging-plants": { wall: true, w: 1.3, h: 0.95, y: 2.2, color: "brown", what: "a wall shelf with trailing plants" },
+  "honeycomb-shelf": { wall: true, w: 1.3, h: 1.05, y: 2.1, color: "yellow", what: "a honeycomb shelf with jars of honey" },
   dartboard: { wall: true, w: 0.75, h: 0.75, y: 1.95, color: "red", what: "a dartboard" },
 };
 export const COLORS = {
@@ -53,7 +59,11 @@ export const MAX_TEXT = 18;
 export const PLACES = ["lead", "door", "back", "front", "left", "right"];
 
 // What an open floor has when its project has chosen nothing. The cauldron needs a small team's space.
-const USUAL = { laundry: [{ prop: "washing-machine", near: "back" }], witches: [{ prop: "cauldron", near: "front" }], hub: [{ prop: "server-rack", near: "back" }] };
+const USUAL = {
+  laundry: [{ prop: "washing-machine", near: "back" }], witches: [{ prop: "cauldron", near: "front" }], hub: [{ prop: "server-rack", near: "back" }],
+  antfarm: [{ prop: "ant-farm", near: "back" }], beehive: [{ prop: "beehive", near: "front" }, { prop: "honeycomb-shelf", near: "left" }],
+  treehouse: [{ prop: "hammock", near: "front" }], burrow: [{ prop: "mushroom-lamp", near: "front" }, { prop: "log-pile", near: "left" }],
+};
 export function decorOf(floor) {
   if (floor.decor) return floor.decor;
   const open = floor.team.length <= (floor.theme === "witches" ? 7 : 9) && !floor.team.some((m) => m.dept);
@@ -131,7 +141,32 @@ export function spotOf(layout, near) {
   return Object.hasOwn(layout.seats, want) ? layout.seats[want] : null;
 }
 
-// Returns { placed: [{ prop, color, text, x, y, z, turn }], left: [the items there was no room for] }.
+// An exact spot somebody dragged a thing to: [x, z] in metres from the middle of the room. The thing goes to the free
+// spot nearest to it, so a spot that is taken, or outside a room that has since shrunk, still works.
+export const MAX_AT = 30;
+export const atOf = (item) => (Array.isArray(item?.at) && item.at.length === 2 && item.at.every((n) => Number.isFinite(n) && Math.abs(n) <= MAX_AT) ? item.at : null);
+
+// Auto arrange: what each kind of thing is usually near, so a room reads as tidy groups. Pinned spots are let go.
+const SEATS = ["sofa", "armchair", "beanbag", "coffee-table", "hammock"];
+const GAMES = ["arcade-machine", "table-tennis", "dartboard", "telescope", "globe"];
+const KITCHEN = ["fridge", "vending-machine", "water-cooler"];
+export function arrange(decor) {
+  let green = 0;
+  return decor.map((item) => {
+    const { at, near, ...rest } = item;
+    let place = "back";
+    if (SEATS.includes(item.prop)) place = "front";
+    else if (GAMES.includes(item.prop) || KITCHEN.includes(item.prop)) place = "right";
+    else if (["plant", "tree", "planter", "mushroom-lamp", "lamp"].includes(item.prop)) place = ["left", "front", "right"][green++ % 3];
+    else if (item.prop === "cat") place = "lead";
+    else if (PROPS[item.prop]?.wall) place = item.prop === "neon-sign" || item.prop === "poster" ? "back" : "left";
+    else if (["cauldron", "beehive", "log-pile", "boxes", "workbench"].includes(item.prop)) place = "left";
+    return { ...rest, near: place };
+  });
+}
+
+// Returns { placed: [{ prop, color, text, x, y, z, turn, index }], left: [the items there was no room for] }.
+// `index` is where it is in `decor`.
 // `turn` is 0 for a back to the back wall and a quarter for a back to the left wall.
 export function placeDecor(layout, decor) {
   const { w: W, d: D } = layout.room;
@@ -144,10 +179,10 @@ export function placeDecor(layout, decor) {
   const placed = [];
   const left = [];
 
-  for (const item of decor) {
+  for (const [index, item] of decor.entries()) {
     const def = Object.hasOwn(PROPS, item.prop) ? PROPS[item.prop] : null;
     if (!def) continue;
-    const goal = spotOf(layout, item.near);
+    const goal = atOf(item) ?? spotOf(layout, item.near);
     let best = null;
     const offer = (spot, cost) => { if (!best || cost < best.cost - 1e-9) best = { ...spot, cost }; };
     const far = (x, z) => (goal ? Math.hypot(x - goal[0], z - goal[1]) : 0);
@@ -181,7 +216,7 @@ export function placeDecor(layout, decor) {
         full.push(box(best.x, best.z, w + 0.12, d + 0.12));
       }
     }
-    if (best) placed.push({ prop: item.prop, color: COLORS[item.color] ?? COLORS[def.color], text: def.text ? item.text ?? "" : "", x: best.x, y: def.wall ? def.y : 0, z: best.z, turn: best.turn });
+    if (best) placed.push({ prop: item.prop, color: COLORS[item.color] ?? COLORS[def.color], text: def.text ? item.text ?? "" : "", x: best.x, y: def.wall ? def.y : 0, z: best.z, turn: best.turn, index });
     else left.push(item);
   }
   return { placed, left };

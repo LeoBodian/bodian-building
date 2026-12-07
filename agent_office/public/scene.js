@@ -181,14 +181,16 @@ function buildRoom(room, { theme, layout, decor }) {
   if (!open) buildZones(room, layout, tonesOf(theme));
   // What the project chose for its floor.
   const textures = [floor.material.map, board.texture];
+  const props = [];
   for (const item of placeDecor(layout, decor).placed) {
     const prop = createProp(item);
     prop.group.position.set(item.x, item.y, item.z);
     prop.group.rotation.y = item.turn;
     room.add(prop.group);
     textures.push(...prop.textures);
+    props.push({ group: prop.group, index: item.index });
   }
-  return { board, hands, sky, textures };
+  return { board, hands, sky, textures, props };
 }
 
 // The areas of a floor with departments: a rug in the department's colour with a darker edge, and low partitions at
@@ -206,9 +208,9 @@ function buildZones(room, { depts, visitors }, tones) {
   }
 }
 
-function buildDesk(room, key, [x, z], team, theme) {
+function buildDesk(room, key, [x, z], team, theme, leadLook) {
   const role = key.startsWith("visitor-") ? "visitor" : key;
-  const look = personOf(role, team.find((m) => m.role === role));
+  const look = personOf(role, role === "lead" ? leadLook : team.find((m) => m.role === role));
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   room.add(g);
@@ -304,7 +306,8 @@ const FORWARD = AT.clone().sub(EYE).normalize();
 const RIGHT = new THREE.Vector3().crossVectors(FORWARD, new THREE.Vector3(0, 1, 0)).normalize();
 const UP = new THREE.Vector3().crossVectors(RIGHT, FORWARD);
 
-export function createScene(canvas, { onFrame, onPick, onFocus = () => {} }) {
+// building() says whether Builder mode is on: then a thing in the room can be picked and dragged.
+export function createScene(canvas, { onFrame, onPick, onFocus = () => {}, building = () => false, onPickProp = () => {}, onDropProp = () => {} }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -337,12 +340,14 @@ export function createScene(canvas, { onFrame, onPick, onFocus = () => {} }) {
     if (old) {
       old.group.removeFromParent();
       for (const texture of old.room.textures) texture.dispose();
+      // Builder mode draws a floor again on every change; what is shared is uploaded again when next drawn.
+      old.group.traverse((o) => o.geometry?.dispose());
     }
     const group = new THREE.Group();
     group.visible = false;
     scene.add(group);
     const layout = layoutOf(plan.team);
-    const desks = new Map(Object.entries(layout.seats).map(([key, at]) => [key, buildDesk(group, key, at, plan.team, plan.theme)]));
+    const desks = new Map(Object.entries(layout.seats).map(([key, at]) => [key, buildDesk(group, key, at, plan.team, plan.theme, plan.lead)]));
     // A bigger room is seen from further away, so that all of it fits; the 14 by 10 room is the measure.
     const k = Math.max(1, (layout.room.w + layout.room.d) / 24);
     floors.set(plan.id, { id: plan.id, key: plan.key, level: plan.level, group, layout, k, room: buildRoom(group, { ...plan, layout }), desks });
@@ -380,11 +385,36 @@ export function createScene(canvas, { onFrame, onPick, onFocus = () => {} }) {
     frame();
   }, { passive: false });
   let drag = null;
-  canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, moved: false }; canvas.setPointerCapture(e.pointerId); });
+  const ray = new THREE.Raycaster();
+  const aim = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / size.w) * 2 - 1, 1 - ((e.clientY - rect.top) / size.h) * 2), camera);
+    return ray;
+  };
+  const nearest = (list, groupOf) => list.map((x) => ({ x, at: ray.intersectObject(groupOf(x), true)[0]?.distance ?? Infinity })).sort((a, b) => a.at - b.at)[0];
+  // Where the pointer meets the level a thing stands at: the floor, or the height a wall thing hangs.
+  const levelOf = (group) => ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -group.position.y - floor.group.position.y), new THREE.Vector3());
+  canvas.addEventListener("pointerdown", (e) => {
+    drag = { x: e.clientX, y: e.clientY, moved: false };
+    canvas.setPointerCapture(e.pointerId);
+    if (!building() || !floor) return;
+    aim(e);
+    const hit = nearest(floor.room.props, (p) => p.group);
+    const point = hit?.at < Infinity ? levelOf(hit.x.group) : null;
+    if (point) Object.assign(drag, { prop: hit.x, off: [hit.x.group.position.x - point.x, hit.x.group.position.z - point.z] });
+  });
   canvas.addEventListener("pointermove", (e) => {
+    canvas.style.cursor = building() ? (drag?.prop ? "grabbing" : "grab") : "";
     if (!drag) return;
     const unit = (camera.right - camera.left) / size.w;
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4 || drag.moved) {
+      if (drag.prop) {
+        aim(e);
+        const point = levelOf(drag.prop.group);
+        if (point) drag.prop.group.position.set(point.x + drag.off[0], drag.prop.group.position.y, point.z + drag.off[1]);
+        drag.moved = true;
+        return;
+      }
       pan.x = Math.min(6 * reach(), Math.max(-6 * reach(), pan.x - (e.clientX - drag.x) * unit));
       pan.y = Math.min(5 * reach(), Math.max(-5 * reach(), pan.y + (e.clientY - drag.y) * unit));
       Object.assign(drag, { x: e.clientX, y: e.clientY, moved: true });
@@ -392,14 +422,16 @@ export function createScene(canvas, { onFrame, onPick, onFocus = () => {} }) {
     }
   });
   canvas.addEventListener("pointerup", (e) => {
-    const clicked = drag && !drag.moved;
+    const was = drag;
     drag = null;
-    if (!clicked || !floor) return;
-    const rect = canvas.getBoundingClientRect();
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / size.w) * 2 - 1, 1 - ((e.clientY - rect.top) / size.h) * 2), camera);
-    const hit = [...floor.desks.values()].map((d) => ({ d, at: ray.intersectObject(d.group, true)[0]?.distance ?? Infinity })).sort((a, b) => a.at - b.at)[0];
-    if (hit.at < Infinity) onPick(hit.d.key);
+    if (!was || !floor) return;
+    // A dropped thing goes where the hub would put it, nearest to where it was let go.
+    if (was.prop && was.moved) return onDropProp(was.prop.index, was.prop.group.position.x, was.prop.group.position.z);
+    if (was.moved) return;
+    if (was.prop) return onPickProp(was.prop.index);
+    aim(e);
+    const hit = nearest([...floor.desks.values()], (d) => d.group);
+    if (hit.at < Infinity) onPick(hit.x.key);
   });
   const home = () => { zoom = 1; pan.set(0, 0); focused = null; onFocus(null); frame(); };
   canvas.addEventListener("dblclick", home);

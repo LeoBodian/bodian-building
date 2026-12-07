@@ -160,3 +160,42 @@ export function layoutOf(team) {
 export function seatsOf(team) {
   return layoutOf(team).seats;
 }
+
+// What people can wear on top of their role's own outfit: one name each, so a floor can choose. people.js draws them.
+// "own" is the role's own outfit: its hat, glasses, headphones and the rest.
+export const PIECES = {
+  own: "the role's own outfit", "witch-hat": "a big witch's hat", "house-scarf": "a purple and gold scarf", apron: "a shop apron",
+  towel: "a towel over the shoulder", bandana: "a knotted bandana", vest: "a bright safety vest", "hard-hat": "a hard hat",
+  badge: "a badge on a lanyard", antennae: "a headband with antennae", "miner-lamp": "a miner's helmet with a lamp",
+  "beekeeper-hat": "a beekeeper's hat and veil", "bee-stripes": "a black and yellow striped jumper", "leaf-crown": "a crown of leaves",
+  "explorer-hat": "a wide explorer's hat", neckerchief: "a scout's neckerchief", "knit-scarf": "a knitted scarf",
+  "bobble-hat": "a knitted bobble hat", "bunny-ears": "a headband with long ears",
+};
+export const MAX_WEAR = 4;
+// Pieces that sit on the head, and roles whose own outfit already has something there: a floor's usual outfit never
+// puts one on top of the other. Somebody who chooses both gets both.
+const HEAD = new Set(["witch-hat", "bandana", "hard-hat", "antennae", "miner-lamp", "beekeeper-hat", "leaf-crown", "explorer-hat", "bobble-hat", "bunny-ears"]);
+const HEADGEAR = new Set(["billing", "chat", "ui", "firmware", "developer", "artist", "rules", "3d", "tester", "sound", "designer", "art-director", "vfx", "level", "ai", "release", "netcode"]);
+// What a company's people wear, by the floor's theme. Not everybody gets the big piece: the roles in `some` do, the
+// Lead has its own, and the rest get the small one. Visitors are not staff.
+const USUAL_WEAR = {
+  witches: { lead: "witch-hat", some: ["designer", "assistant"], piece: "witch-hat", rest: "house-scarf", none: ["rules"] },
+  laundry: { some: ["billing", "chat", "ui"], piece: "apron", rest: "towel", more: { ops: "bandana", reviewer: "bandana" } },
+  hub: { lead: "hard-hat", some: ["ops", "developer", "ui"], piece: "vest", rest: "badge", more: { ops: "hard-hat" } },
+  antfarm: { lead: "miner-lamp", some: ["qa", "assistant", "ops", "writer", "reviewer", "data", "marketing"], piece: "antennae", rest: "neckerchief" },
+  beehive: { lead: "beekeeper-hat", some: ["designer", "writer", "ui", "developer", "artist", "billing"], piece: "bee-stripes", rest: "antennae" },
+  treehouse: { lead: "explorer-hat", some: ["qa", "assistant", "ops", "writer", "reviewer", "data"], piece: "leaf-crown", rest: "neckerchief" },
+  burrow: { lead: "bobble-hat", some: ["writer", "developer", "ui", "assistant", "designer"], piece: "knit-scarf", rest: "bunny-ears" },
+};
+// The pieces someone wears: what was chosen for them, or else what their floor's theme gives that role.
+export function wearOf(theme, role, chosen) {
+  if (Array.isArray(chosen)) return chosen.filter((p) => Object.hasOwn(PIECES, p));
+  if (role === "visitor" || !Object.hasOwn(USUAL_WEAR, theme)) return ["own"];
+  const rule = USUAL_WEAR[theme];
+  if (rule.none?.includes(role)) return ["own"];
+  const first = role === "lead" ? rule.lead : rule.some.includes(role) ? rule.piece : rule.rest;
+  const out = ["own"];
+  for (const piece of [first, rule.more?.[role]]) if (piece && !(HEAD.has(piece) && HEADGEAR.has(role)) && !out.includes(piece)) out.push(piece);
+  if (out.length === 1 && role !== "lead" && first !== rule.rest && !HEAD.has(rule.rest)) out.push(rule.rest);
+  return out;
+}
