@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bodian Building</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="office.css">
+  <link rel="stylesheet" href="building.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Bodian Building</h1>
+    <p id="link" class="link" role="status">Connecting</p>
+    <p id="last" class="last"></p>
+    <ul id="legend" class="legend" aria-label="Colour of each model"></ul>
+    <label class="motion"><input type="checkbox" id="motion"> Animation</label>
+  </header>
+  <p id="demo" class="demo" hidden>DEMO: made-up work, not your team. <a href="/">Show the real office</a></p>
+  <main>
+    <nav id="building" class="building" aria-label="Floors"></nav>
+    <section id="office" class="office" aria-label="Office floor">
+      <canvas id="room" aria-hidden="true"></canvas>
+      <div id="labels" class="labels"></div>
+      <div id="depts" class="depts" aria-label="Departments" hidden></div>
+    </section>
+    <aside id="side" class="side" aria-label="Tasks"></aside>
+  </main>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# The hosted hub. It keeps the list of floors and its token in ./data, shows the pictures the PCs send, and answers the
+# MCP tools. It reads no transcripts: there are none on this machine.
+# HUB_ADDRESS is the address and port people use to reach it on your network, such as 192.168.1.20:4777. Set it in
+# a .env file beside this one.
+services:
+  agent-office:
+    image: node:24-alpine
+    container_name: agent-office
+    command: ["node", "/app/server.js", "--listen", "0.0.0.0", "--address", "${HUB_ADDRESS}", "--data", "/data"]
+    user: "1000:1000"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 192m
+    restart: unless-stopped
+    ports:
+      - "${HUB_ADDRESS}:4777"
+    volumes:
+      - ./app:/app:ro
+      - ./data:/data

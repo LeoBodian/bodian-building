@@ -1,0 +1,47 @@
+[
+  {
+    "id": "building",
+    "name": "Bodian Building",
+    "about": "This building: the hub, the teams' files and the tools they run on",
+    "theme": "hub",
+    "folders": [],
+    "team": [
+      {
+        "role": "developer",
+        "name": "Developer",
+        "job": "The hub server, the floors list, the MCP tools, the workers",
+        "model": "deepseek"
+      },
+      {
+        "role": "assistant",
+        "name": "Assistant",
+        "job": "Reads, finds and drafts for the Lead",
+        "model": "deepseek"
+      },
+      {
+        "role": "qa",
+        "name": "QA",
+        "job": "Tries to break it before it is called done",
+        "model": "opus"
+      },
+      {
+        "role": "ui",
+        "name": "UI",
+        "job": "The building, the room and the task board",
+        "model": "deepseek"
+      },
+      {
+        "role": "ops",
+        "name": "Ops",
+        "job": "Checks the hosted hub",
+        "model": "deepseek"
+      },
+      {
+        "role": "artist",
+        "name": "Artist",
+        "job": "3D models, made in Blender",
+        "model": "sonnet"
+      }
+    ]
+  }
+]

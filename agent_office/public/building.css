@@ -1,0 +1,281 @@
+/* The building: a cream column with a brick roof, one button per floor, a door at the bottom and a line of help.
+   Flat colours, soft corners and the same palette as the rest of the page. All selectors start with .building. */
+
+.building {
+  width: 210px;
+  flex: none;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #efdfc0;
+  border-right: 3px solid #8c5a3c;
+  border-radius: 10px 10px 0 0;
+  color: var(--ink);
+}
+
+/* The roof: brick, with a cream sign and a little aerial. */
+.building-roof {
+  position: relative;
+  flex: none;
+  padding: 20px 8px 8px;
+  background: #c4573a;
+  border-bottom: 3px solid #8c5a3c;
+  border-radius: 10px 10px 0 0;
+}
+.building-sign {
+  display: block;
+  width: max-content;
+  margin: 0 auto;
+  padding: 1px 10px 2px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid #8c5a3c;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.building-antenna {
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  width: 2px;
+  height: 17px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: #6d4329;
+}
+.building-antenna::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: #f0c987;
+  border: 2px solid #8c5a3c;
+}
+
+/* The floors scroll here while the roof and the ground stay put. */
+.building-floors {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+/* With room to spare the stack sits on the ground; once it overflows this margin folds away and it scrolls normally. */
+.building-floors > .building-floor:first-child {
+  margin-top: auto;
+}
+
+.building-floor {
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  grid-template-rows: 15px 10px 14px;
+  grid-template-areas:
+    "num name"
+    "num windows"
+    "text text";
+  gap: 2px 6px;
+  min-height: 60px;
+  padding: 6px 8px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+.building-floor:hover {
+  border-color: #b98c5c;
+}
+.building-floor[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #fdeee2;
+}
+.building-floor.off {
+  opacity: .8;
+}
+
+/* A new floor is briefly a building site: warning stripes down its edge and a short drop into place. */
+.building-floor.fresh {
+  animation: building-drop 420ms ease-out;
+}
+.building-floor.fresh::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 7px;
+  background: repeating-linear-gradient(45deg, #f0c34a 0 4px, #8a6206 4px 8px);
+  pointer-events: none;
+}
+@keyframes building-drop {
+  from { transform: translateY(-10px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.building-number {
+  grid-area: num;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 18px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #f6e7c8;
+  color: var(--soft);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.building-name {
+  grid-area: name;
+  align-self: center;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.building-windows {
+  grid-area: windows;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+.building-window {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 9px;
+  border: 1px solid #2f2a24;
+  border-radius: 3px;
+  background: #41474d;
+}
+.building-window.lit {
+  border-color: rgb(0 0 0 / 18%);
+  background: var(--model, var(--unknown));
+}
+
+.building-text {
+  grid-area: text;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--soft);
+  font-size: 11.5px;
+  line-height: 1.2;
+}
+.building-text[data-tone="busy"] {
+  color: var(--good);
+  font-weight: 700;
+}
+.building-text[data-tone="warn"] {
+  color: var(--warn);
+  font-weight: 700;
+}
+.building-text[data-tone="bad"] {
+  color: var(--bad);
+  font-weight: 700;
+}
+.building-text[data-tone="off"] {
+  color: var(--soft);
+}
+
+/* The ground, with the door the visitors use. */
+.building-ground {
+  flex: none;
+  height: 38px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: #e4cca1;
+  border-top: 2px solid #8c5a3c;
+}
+.building-door {
+  position: relative;
+  width: 34px;
+  height: 30px;
+  border: 2px solid #6d4329;
+  border-bottom: 0;
+  border-radius: 9px 9px 0 0;
+  background: #8c5a3c;
+}
+.building-door::after {
+  content: "";
+  position: absolute;
+  top: 15px;
+  right: 5px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #f0c987;
+}
+
+.building-help {
+  flex: none;
+  margin: 0;
+  padding: 7px 10px 10px;
+  color: var(--soft);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .building-floor.fresh {
+    animation: none;
+  }
+}
+
+/* On a narrow screen the building lies down: a strip of floors, ground floor first on the left, scrolling sideways.
+   The roof, the ground and the help line would only take room from the office and are left out. */
+@media (max-width: 900px) {
+  .building {
+    width: auto;
+    height: auto;
+    border-right: 0;
+    border-bottom: 3px solid #8c5a3c;
+    border-radius: 0;
+  }
+  .building-roof,
+  .building-ground,
+  .building-help {
+    display: none;
+  }
+  .building-floors {
+    flex: none;
+    flex-direction: row;
+    gap: 8px;
+    padding: 8px 10px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .building-floors > .building-floor:first-child {
+    margin-top: 0;
+  }
+  .building-floor {
+    flex: 0 0 168px;
+    width: 168px;
+  }
+}
