@@ -6,6 +6,7 @@
 const { Refused, MODELS, MAX, furniture } = require("./registry");
 const { COLORS, MAX_DECOR, MAX_TEXT, PLACES, PROPS } = require("./public/decor.js");
 const { clip } = require("./core");
+const { MAX_WEAR, PIECES } = require("./public/floors.js");
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const ACTIVE = new Set(["assigned", "working", "stalled"]);
@@ -15,6 +16,14 @@ const LEAD = {
 };
 
 const project = { type: "string", description: "The floor's id or name, as list_projects gives it" };
+const look = {
+  type: "object", additionalProperties: false,
+  description: "Optional: how this person looks, usually set in the page's Builder mode. Leave it out to keep the role's own look and the theme's outfit; send it unchanged when changing other things",
+  properties: {
+    shirt: { type: "string", description: "A colour such as #2f6fde" }, hair: { type: "string" }, skin: { type: "string" },
+    wear: { type: "array", maxItems: MAX_WEAR, items: { type: "string", enum: Object.keys(PIECES) }, description: `Up to ${MAX_WEAR} pieces, worn instead of the theme's usual ones. "own" is the role's own outfit: ${Object.entries(PIECES).map(([k, v]) => `${k} (${v})`).join(", ")}` },
+  },
+};
 const team = {
   type: "array", maxItems: MAX.team,
   description: `The specialists on this floor, ${MAX.team} at most. The Lead (the main Claude session) is always there and is not listed. Pick roles from what the project actually needs. For a team of about eight or more, give each role a dept so the floor is laid out in departments.`,
@@ -26,6 +35,7 @@ const team = {
       job: { type: "string", description: "What this role owns, in a few words" },
       dept: { type: "string", description: `Optional department, up to ${MAX.dept} characters, such as Art, Code or Quality. Roles with the same department share an area of the floor with its name on a sign. Leave it out on a small team: one open room` },
       model: { type: "string", enum: MODELS, description: "The model it usually runs on. deepseek is the cheap default; keep qa on opus" },
+      look,
     },
   },
 };
@@ -39,6 +49,7 @@ const decor = {
       near: { type: "string", description: `Optional: ${PLACES.join(", ")}, a role on the team, or a department's name` },
       color: { type: "string", enum: Object.keys(COLORS) },
       text: { type: "string", description: `For ${Object.keys(PROPS).filter((name) => PROPS[name].text).join(", ")}: up to ${MAX_TEXT} characters. Everybody on the network can read it` },
+      at: { type: "array", minItems: 2, maxItems: 2, items: { type: "number" }, description: "Optional: an exact spot, [x, z] in metres from the room's middle, set by dragging in the page's Builder mode. Keep it when sending the furniture back; leave it out to let near decide" },
     },
   },
 };
@@ -75,6 +86,7 @@ const TOOLS = [
       properties: {
         project, name: { type: "string" }, about: { type: "string" }, theme: { type: "string" }, team: { ...team, description: `${team.description} Replaces the whole team.` },
         decor: { ...decor, description: `${decor.description} Replaces all of it, so send the things to keep as well: project_status lists them.` },
+        lead: { type: "object", additionalProperties: false, properties: { look }, description: "The Lead's look, as for a role. Send {} to go back to the usual one" },
         add_folder: { type: "string", description: "Another full path where this project is worked on, for example on a second PC" },
         remove_folder: { type: "string" },
       },
@@ -179,21 +191,30 @@ function decorLine(floor) {
 // there is no list where a text belongs, which would be joined into one long text later.
 const MAX_STRING = 1000;
 const MAX_CALL = 10000;
+// What may hold a list or an object, by the field it is in: a team's people, their looks and what they wear, a floor's
+// things and their spots, the Lead's look. Anything else must be text.
+const NESTED = { "": ["team", "decor", "lead"], team: ["look"], decor: ["at"], lead: ["look"], look: ["wear"] };
 function checkSize(input) {
   let sum = 0;
+  const big = () => new Refused(`nothing was changed: a text can have ${MAX_STRING} characters at most, and a whole call ${MAX_CALL}`);
+  const text = (value) => {
+    sum += typeof value === "string" ? value.length : 1;
+    if (sum > MAX_CALL || (typeof value === "string" && value.length > MAX_STRING)) throw big();
+  };
   const fields = (object, lists) => {
     for (const [key, value] of Object.entries(object)) {
-      sum += key.length + (typeof value === "string" ? value.length : 1);
-      if (sum > MAX_CALL || (typeof value === "string" && value.length > MAX_STRING)) {
-        throw new Refused(`nothing was changed: a text can have ${MAX_STRING} characters at most, and a whole call ${MAX_CALL}`);
-      }
+      sum += key.length;
+      text(value);
       if (value === null || typeof value !== "object") continue;
       if (!lists.includes(key)) throw new Refused(`nothing was changed: ${clip(key.slice(0, 40), 40)} must be text`);
-      // The people of a team, the things on a floor: each has only texts. What is no list at all is refused further on.
-      if (Array.isArray(value)) for (const item of value) { sum += 1; if (typeof item === "string") sum += item.length; else if (item) fields(item, []); }
+      // A list holds texts, numbers or objects of its own kind; an object, its own fields. What has the wrong shape is
+      // refused further on.
+      const inner = NESTED[key] ?? [];
+      if (!Array.isArray(value)) fields(value, inner);
+      else for (const item of value) { text(item); if (item && typeof item === "object") fields(item, inner); }
     }
   };
-  fields(input, ["team", "decor"]);
+  fields(input, NESTED[""]);
 }
 
 function workLine(view) {

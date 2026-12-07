@@ -386,7 +386,7 @@ test("a body that is not JSON is a 400, and one over 4 MB is a 413", async (t) =
   assert.equal((await ask(port, "/mcp", { method: "POST", headers, body: big })).code, 413);
 });
 
-test("a PC office pulls the hub's floors, reports a task there, and has no /mcp of its own", async (t) => {
+test("a PC office pulls the hub's floors, reports a task there, and passes the page's changes on with the token typed", async (t) => {
   const dir = temporary(t, "hub-pc-");
   const transcripts = path.join(dir, "transcripts");
   fs.mkdirSync(transcripts);
@@ -407,8 +407,20 @@ test("a PC office pulls the hub's floors, reports a task there, and has no /mcp 
   });
   const pcPort = pc.address().port;
 
-  const ownMcp = await ask(pcPort, "/mcp", { method: "POST", headers: { ...AUTH, "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) });
-  assert.equal(ownMcp.code, 404);
+  // The PC's own token is never used for the page: without one, or with a wrong one, nothing reaches the hub's list.
+  const rename = (name) => JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "update_project", arguments: { project: "shop", name } } });
+  const json = { "Content-Type": "application/json" };
+  assert.equal((await ask(pcPort, "/mcp", { method: "POST", headers: json, body: rename("Nobody") })).code, 401);
+  assert.equal((await ask(pcPort, "/mcp", { method: "POST", headers: { ...json, Authorization: "Bearer wrong-token" }, body: rename("Wrong") })).code, 401);
+  assert.equal((await ask(pcPort, "/mcp", { method: "POST", headers: { ...json, Authorization: "Bearer a b" }, body: rename("Odd") })).code, 401);
+  assert.equal((await ask(pcPort, "/mcp", { headers: AUTH })).code, 405);
+  assert.equal(hubRegistry.find("shop").name, "Shop");
+  const passed = await ask(pcPort, "/mcp", { method: "POST", headers: { ...json, ...AUTH }, body: rename("Shop Two") });
+  assert.equal(passed.code, 200);
+  // However the word is written, as the hub itself takes it.
+  assert.equal((await ask(pcPort, "/mcp", { method: "POST", headers: { ...json, Authorization: `bearer  ${TOKEN}` }, body: rename("Shop Two") })).code, 200);
+  assert.match(JSON.parse(passed.body).result.content[0].text, /Changed Shop Two/);
+  assert.equal(hubRegistry.find("shop").name, "Shop Two");
 
   const deadline = Date.now() + 5000;
   let shown = null;
@@ -527,4 +539,77 @@ test("a floor with departments gives each its own area, with every desk inside i
   assert.equal(layoutOf(cases["a role with none"]).depts.at(-1).name, "Team");
   // The same team is always laid out the same way.
   assert.deepEqual(layoutOf(cases["six uneven, 18 roles"]), layoutOf(cases["six uneven, 18 roles"]));
+});
+
+test("the builder's looks, pinned spots and the Lead's look are checked, kept and read back", () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "hub-look-")), "floors.json");
+  const registry = new Registry(file);
+  registry.add({ name: "Shop", folder: "C:/x/Shop", team: [{ role: "ui" }, { role: "qa", model: "opus" }] });
+  const look = { shirt: "#2F6FDE", hair: "#3a2a20", wear: ["own", "antennae", "own"] };
+  registry.update("shop", { team: [{ role: "ui", look }, { role: "qa", model: "opus" }], lead: { look: { skin: "#e8b48c", wear: [] } }, decor: [{ prop: "sofa", at: [1.234, -2.5] }] });
+  const floor = registry.find("shop");
+  assert.deepEqual(floor.team[0].look, { shirt: "#2f6fde", hair: "#3a2a20", wear: ["own", "antennae"] });
+  assert.equal(floor.team[1].look, undefined);
+  assert.deepEqual(floor.lead, { look: { skin: "#e8b48c", wear: [] } });
+  assert.deepEqual(floor.decor, [{ prop: "sofa", at: [1.23, -2.5] }]);
+  const again = new Registry(file).find("shop");
+  assert.deepEqual([again.team, again.lead, again.decor], [floor.team, floor.lead, floor.decor]);
+  // Mistakes are refused, with what would do instead, and change nothing.
+  for (const [changes, why] of [
+    [{ team: [{ role: "ui", look: { shirt: "blue" } }] }, /colour such as/],
+    [{ team: [{ role: "ui", look: { wear: ["crown"] } }] }, /no piece called "crown"/],
+    [{ team: [{ role: "ui", look: { wear: ["own", "vest", "badge", "towel", "apron"] } }] }, /up to 4/],
+    [{ team: [{ role: "ui", look: "pretty" }] }, /look must be an object/],
+    [{ lead: { look: { hair: "#12345" } } }, /colour such as/],
+    [{ lead: "boss" }, /lead must be an object/],
+    [{ decor: [{ prop: "sofa", at: [1] }] }, /at must be \[x, z\]/],
+    [{ decor: [{ prop: "sofa", at: [1, 1e9] }] }, /at must be/],
+    [{ decor: [{ prop: "sofa", at: ["1", "2"] }] }, /at must be/],
+  ]) assert.throws(() => registry.update("shop", changes), (e) => e instanceof Refused && why.test(e.message), JSON.stringify(changes));
+  assert.deepEqual(registry.find("shop").team[0].look, floor.team[0].look);
+  // {} takes the Lead back to the usual look.
+  registry.update("shop", { lead: {} });
+  assert.equal(registry.find("shop").lead, undefined);
+  // What a newer version wrote, and this one does not take, costs only that part, never the floor.
+  const odd = new Registry("", [{ id: "odd", name: "Odd", folders: [], team: [{ role: "ui", look: { shirt: "red", wear: ["cape"] } }], lead: { look: 5 }, decor: [{ prop: "sofa", at: "here" }] }]);
+  assert.deepEqual(odd.find("odd").team, [{ role: "ui", name: "Ui", job: "", model: "deepseek" }]);
+  assert.equal(odd.find("odd").lead, undefined);
+  assert.deepEqual(odd.find("odd").decor, [{ prop: "sofa" }]);
+});
+
+test("the tools take the builder's nested fields, and still refuse lists where a text belongs", () => {
+  const registry = new Registry();
+  registry.add({ name: "Shop", folder: "C:/x/Shop", team: [{ role: "ui" }] });
+  const mcp = createMcp({ registry, state: () => ({ floors: [] }) });
+  const call = (args) => mcp.handle({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "update_project", arguments: { project: "shop", ...args } } }).result;
+  assert.equal(call({ team: [{ role: "ui", look: { shirt: "#123456", wear: ["vest"] } }], decor: [{ prop: "cat", at: [0, 1] }], lead: { look: { wear: ["own"] } } }).isError, undefined);
+  assert.deepEqual(registry.find("shop").team[0].look, { shirt: "#123456", wear: ["vest"] });
+  for (const args of [{ team: [{ role: "ui", job: ["a"] }] }, { decor: [{ prop: "cat", near: { x: 1 } }] }, { lead: { name: ["x"] } }, { team: [{ role: "ui", look: { shirt: ["#123456"] } }] }]) {
+    const result = call(args);
+    assert.equal(result.isError, true, JSON.stringify(args));
+    assert.match(result.content[0].text, /must be text/);
+  }
+  assert.match(call({ team: [{ role: "ui", look: { wear: ["x".repeat(1001)] } }] }).content[0].text, /1000 characters at most/);
+  assert.match(call({ decor: [{ prop: "cat", at: Array(20000).fill(1) }] }).content[0].text, /whole call/);
+});
+
+test("odd looks are refused cleanly, and one bad floor in a list never costs the others", () => {
+  const registry = new Registry();
+  registry.add({ name: "Shop", folder: "C:/x/Shop", team: [{ role: "ui" }] });
+  registry.update("shop", { lead: { look: { shirt: "#111111" } } });
+  for (const [changes, why] of [
+    [{ lead: { look: { wear: [{ toString: 1 }] } } }, /no piece called "an object"/],
+    [{ lead: { look: { wear: [Object.create(null)] } } }, /no piece called/],
+    [{ lead: { hat: "#ff0000" } }, /lead must be an object/],
+    [{ lead: { look: { hat: "#ff0000" } } }, /a look has only shirt, hair, skin, wear, not "hat"/],
+    [{ team: [{ role: "ui", look: { constructor: "#ff0000" } }] }, /not "constructor"/],
+  ]) assert.throws(() => registry.update("shop", changes), (e) => e instanceof Refused && why.test(e.message), JSON.stringify(changes));
+  assert.deepEqual(registry.find("shop").lead, { look: { shirt: "#111111" } });
+  const list = new Registry("", [
+    { id: "bad", name: { toString: 1 }, folders: [] },
+    { id: "odd", name: "Odd", folders: [], lead: { look: { wear: [{ toString: 1 }], hat: 1 } }, team: [{ role: "ui", look: { wear: [Object.create(null)] } }] },
+    { id: "fine", name: "Fine", folders: [] },
+  ]);
+  assert.deepEqual(list.floors.map((f) => f.id), ["odd", "fine"]);
+  assert.equal(list.find("odd").lead, undefined);
 });

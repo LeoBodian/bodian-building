@@ -6,8 +6,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { clip } = require("./core");
-const { COLORS, MAX_DECOR, MAX_TEXT, PLACES, PROPS, decorOf, placeDecor, spotOf } = require("./public/decor.js");
-const { layoutOf } = require("./public/floors.js");
+const { COLORS, MAX_DECOR, MAX_TEXT, PLACES, PROPS, atOf, decorOf, placeDecor, spotOf } = require("./public/decor.js");
+const { MAX_WEAR, PIECES, layoutOf } = require("./public/floors.js");
 
 const MODELS = ["deepseek", "sonnet", "opus", "haiku", "fable", "codex"];
 const MAX = { floors: 24, team: 18, folders: 4, notes: 20, dept: 24 };
@@ -19,7 +19,41 @@ class Refused extends Error {}
 const slug = (text) => String(text ?? "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24).replace(/-+$/, "");
 const title = (role) => role.replace(/(^|-)([a-z])/g, (_, dash, letter) => (dash ? " " : "") + letter.toUpperCase());
 
-function cleanTeam(team) {
+// How somebody looks, as chosen in the page's builder: three colours and the pieces they wear. Each part is optional;
+// what is left out comes from the role and the floor's theme. `kept` is for what is read back: a part this version
+// does not take is left out instead of refused.
+const HEX = /^#[0-9a-f]{6}$/i;
+const LOOK = ["shirt", "hair", "skin", "wear"];
+// Only for a message: whatever came in, without asking it to turn itself into text, which can throw.
+const named = (value) => (typeof value === "string" ? clip(value, 30) : typeof value === "number" ? String(value) : (Array.isArray(value) ? "a list" : typeof value === "object" ? "an object" : `a ${typeof value}`));
+function cleanLook(look, who, kept = false) {
+  if (look === undefined || look === null) return undefined;
+  const refuse = (why) => { if (!kept) throw new Refused(`${who}: ${why}`); };
+  if (typeof look !== "object" || Array.isArray(look)) { refuse("look must be an object, such as { \"shirt\": \"#2f6fde\", \"wear\": [\"own\", \"vest\"] }"); return undefined; }
+  const odd = Object.keys(look).find((key) => !LOOK.includes(key));
+  if (odd !== undefined) refuse(`a look has only ${LOOK.join(", ")}, not "${clip(odd, 30)}"`);
+  const out = {};
+  for (const part of ["shirt", "hair", "skin"]) {
+    if (look[part] === undefined) continue;
+    if (typeof look[part] === "string" && HEX.test(look[part])) out[part] = look[part].toLowerCase();
+    else refuse(`${part} must be a colour such as #2f6fde`);
+  }
+  if (look.wear !== undefined) {
+    const list = Array.isArray(look.wear) ? look.wear : null;
+    if (!list || list.length > MAX_WEAR) refuse(`wear must be a list of up to ${MAX_WEAR} of: ${Object.keys(PIECES).join(", ")}`);
+    else {
+      const wear = [];
+      for (const piece of list) {
+        if (typeof piece === "string" && Object.hasOwn(PIECES, piece)) { if (!wear.includes(piece)) wear.push(piece); } else refuse(`there is no piece called "${named(piece)}". The pieces are: ${Object.keys(PIECES).join(", ")}`);
+      }
+      // A list of pieces this version has never heard of means the usual outfit, not none at all.
+      if (wear.length || !list.length) out.wear = wear;
+    }
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+function cleanTeam(team, kept = false) {
   if (!Array.isArray(team)) throw new Refused("team must be a list of roles, such as [{ \"role\": \"developer\", \"job\": \"The server\", \"model\": \"deepseek\" }]");
   if (team.length > MAX.team) throw new Refused(`a floor has ${MAX.team} desks besides the Lead's; this team has ${team.length} roles`);
   const seen = new Set();
@@ -33,7 +67,8 @@ function cleanTeam(team) {
     if (!MODELS.includes(model)) throw new Refused(`${role}: model must be one of ${MODELS.join(", ")}`);
     // A department is optional: a floor whose roles name none is laid out as one open room.
     const dept = clip(member.dept, MAX.dept);
-    return { role, name: clip(member.name, 24) || title(role), job: clip(member.job, 90), model, ...(dept ? { dept } : {}) };
+    const look = cleanLook(member.look, role, kept);
+    return { role, name: clip(member.name, 24) || title(role), job: clip(member.job, 90), model, ...(dept ? { dept } : {}), ...(look ? { look } : {}) };
   });
 }
 
@@ -76,20 +111,34 @@ function cleanDecor(decor, floor) {
     const near = item.near?.trim() ? placeOf(item.near) : "";
     if (near === undefined) throw new Refused(`${prop}: there is nothing called "${clip(item.near, 40)}" on this floor. near can be ${[...PLACES, ...layout.depts.map((d) => d.key), ...floor.team.map((m) => m.role)].join(", ")}`);
     const text = PROPS[prop].text ? clip(item.text, MAX_TEXT) : "";
-    return { prop, ...(near ? { near } : {}), ...(color ? { color } : {}), ...(text ? { text } : {}) };
+    if (item.at !== undefined && !atOf(item)) throw new Refused(`${prop}: at must be [x, z], two numbers of metres from the middle of the room, each at most ${MAX_AT_M}`);
+    const at = item.at === undefined ? null : spot(item.at);
+    return { prop, ...(near ? { near } : {}), ...(color ? { color } : {}), ...(text ? { text } : {}), ...(at ? { at } : {}) };
   });
   const { left } = placeDecor(layout, list);
   if (left.length) throw new Refused(`nothing was changed: there is no room on this floor for ${left.map((i) => i.prop).join(", ")}. Leave out something, or choose smaller things`);
   return list;
 }
 
+const MAX_AT_M = 30;
+const spot = (at) => at.map((n) => Math.round(n * 100) / 100);
+
 // What is read back from a file or from the hub was checked when it was chosen, so a thing this version does not know is
 // only left out.
 const known = (list, name) => typeof name === "string" && Object.hasOwn(list, name);
 const keptDecor = (decor) => decor.slice(0, MAX_DECOR).filter((i) => known(PROPS, i?.prop)).map((i) => ({
   prop: i.prop, ...(i.near && short(i.near) ? { near: clip(i.near, 40) } : {}), ...(known(COLORS, i.color) ? { color: i.color } : {}),
-  ...(PROPS[i.prop].text && i.text && short(i.text) ? { text: clip(i.text, MAX_TEXT) } : {}),
+  ...(PROPS[i.prop].text && i.text && short(i.text) ? { text: clip(i.text, MAX_TEXT) } : {}), ...(atOf(i) ? { at: spot(i.at) } : {}),
 }));
+// The Lead is not in the team, but can have a look of its own.
+function cleanLead(lead, kept = false) {
+  if (lead === undefined || lead === null) return undefined;
+  const shape = "lead must be an object, such as { \"look\": { \"shirt\": \"#2f6fde\" } }, or {} for the usual look";
+  if (typeof lead !== "object" || Array.isArray(lead)) { if (kept) return undefined; throw new Refused(shape); }
+  if (!kept && Object.keys(lead).some((key) => key !== "look")) throw new Refused(shape);
+  const look = cleanLook(lead.look, "lead", kept);
+  return look ? { look } : undefined;
+}
 
 // What stands on a floor now, and what has no room there at the moment.
 const furniture = (floor) => placeDecor(layoutOf(floor.team), decorOf(floor));
@@ -113,11 +162,15 @@ class Registry {
         const id = slug(raw?.id);
         if (!id || floors.some((f) => f.id === id)) continue;
         floors.push({
-          id, name: clip(raw.name, 40) || id, about: clip(raw.about, 200), theme: slug(raw.theme), folders: cleanFolders(raw.folders ?? []), team: cleanTeam(raw.team ?? []),
+          id, name: clip(raw.name, 40) || id, about: clip(raw.about, 200), theme: slug(raw.theme), folders: cleanFolders(raw.folders ?? []), team: cleanTeam(raw.team ?? [], true),
           notes: (Array.isArray(raw.notes) ? raw.notes : []).slice(-MAX.notes).map((n) => ({ at: Number(n?.at) || 0, by: clip(n?.by, 30), text: clip(n?.text, 280) })).filter((n) => n.text),
           createdAt: Number(raw.createdAt) || 0, ...(Array.isArray(raw.decor) ? { decor: keptDecor(raw.decor) } : {}),
         });
-      } catch (error) { if (!(error instanceof Refused)) throw error; }
+        const lead = cleanLead(raw.lead, true);
+        if (lead) floors.at(-1).lead = lead;
+        // Whatever is wrong with one floor costs that floor, never the list: the file may have been edited by hand, and a
+        // hub may send what this version cannot read, even something that throws when it is turned into text.
+      } catch { /* left out */ }
     }
     if (JSON.stringify(floors) === JSON.stringify(this.floors)) return false;
     this.floors = floors;
@@ -154,7 +207,7 @@ class Registry {
     return floor;
   }
 
-  update(which, { name, about, theme, team, decor, add_folder: more, remove_folder: less }) {
+  update(which, { name, about, theme, team, decor, lead, add_folder: more, remove_folder: less }) {
     const floor = this.find(which);
     const next = { ...floor };
     if (name !== undefined) next.name = clip(name, 40) || floor.name;
@@ -162,11 +215,17 @@ class Registry {
     if (theme !== undefined) next.theme = slug(theme);
     if (team !== undefined) next.team = cleanTeam(team);
     if (decor !== undefined) next.decor = cleanDecor(decor, next);
+    if (lead !== undefined) {
+      const look = cleanLead(lead);
+      if (look) next.lead = look;
+      else delete next.lead;
+    }
     if (more !== undefined) next.folders = cleanFolders([...floor.folders, more]);
     if (less !== undefined) {
       const [gone] = cleanFolders([less]);
       next.folders = next.folders.filter((f) => f.toLowerCase() !== gone.toLowerCase());
     }
+    if (!next.lead) delete floor.lead;
     Object.assign(floor, next);
     this.save();
     return floor;

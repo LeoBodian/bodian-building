@@ -73,7 +73,9 @@ capitals, share an area. Rules of thumb:
   except QA, which joins a department called Quality, QA or Test if there is one.
 - People also wear something of their company, by the floor's colours: hats and scarves for `witches`, aprons, towels and
   bandanas for `laundry`, vests, hard hats and badges for `hub`. The themes are named for the demo's companies; any floor
-  can take any of them. The list is `WEAR` in `public/people.js`.
+  can take any of them: antennae and neckerchiefs for `antfarm`, beekeeper hats and striped jumpers for `beehive`, leaf
+  crowns and explorer hats for `treehouse`, bobble hats, knitted scarves and long ears for `burrow`. The pieces are
+  `PIECES` in `public/floors.js`, and who wears what is `wearOf` there; `public/people.js` draws them.
 - Roles the page has no look for get a steady made-up one. Looks exist for developer, ui, qa, assistant, ops,
   artist, rules, 3d, tester, sound, designer, writer, art-director, vfx, level, ai, release, marketing, netcode, data
   and reviewer, among others.
@@ -84,13 +86,30 @@ Each project can furnish its own floor. In that project, say something like: **f
 and a fish tank near the Lead, and a neon sign that says "Fresh & clean"**. Or just "furnish our floor to suit the
 project", and Claude chooses.
 
-- There are 37 things to choose from, up to 16 on a floor: sofas, shelves, an arcade machine, table tennis, a cat,
+- There are 43 things to choose from, up to 16 on a floor: sofas, shelves, an arcade machine, table tennis, a cat,
   posters and signs with a few words on them. They come in 12 colours. The list is `public/decor.js`.
 - Claude says what and what it should be near: the Lead, the door, a side of the room, a role or a department. The hub
   finds a free spot that blocks no desk or path and hides nobody. If there is no room, it says so and changes nothing.
 - When the team changes, the furniture finds new spots by itself. What has no room for now comes back when it fits.
-- An open floor that has chosen nothing keeps what comes with its colours, such as the laundry's washing machine.
+- An open floor that has chosen nothing keeps what comes with its colours, such as the laundry's washing machine, the
+  ant farm, the beehive, the hammock or the glowing mushroom.
 - A new kind of thing needs a line in `public/decor.js` and a drawing in `public/props.js`.
+
+### Builder mode
+
+Press **Builder** at the top right to change a floor by hand. Until then the office looks the same as ever.
+
+- **People:** pick someone in the list or click them in the room. Change the name on the desk, the job, the usual model,
+  the shirt, hair and skin colours, and what they wear: up to 4 pieces, from every theme, with or without their role's own
+  outfit. "What the theme gives this role" goes back to the usual outfit. The Lead can change colours and outfit.
+- **Furniture:** add things, take them away, choose their colour, their words and what they stand near. Drag a thing in
+  the room to pin it where you drop it: it goes to the nearest free spot, so nobody is hidden. **Auto arrange** lets
+  everything go and tidies it into groups (seats at the front, games and the kitchen at the right, tall things at the
+  back); it uses the hub's own rules, not an AI.
+- The room shows each change at once. **Save** sends the whole floor to the hub through `update_project`, with the same
+  checks as when Claude changes a floor. It asks for the hub's token once (the file `data/token` on the server) and keeps
+  it in that browser only; "Forget the token on this browser" removes it. In the demo nothing is saved.
+- On a PC that reports to a hub, the office passes the save on to the hub with the token that was typed, never the PC's own.
 
 ### Connecting Claude Code on a PC
 
@@ -146,7 +165,9 @@ token in `data/` are kept. To remove it, run `docker compose down` and delete th
 - Everything that changes something needs the token: the tools, a PC's report, and the list with the folders in it.
   The token is made on the server's first start. Whoever has it can add and remove floors and post notes, and nothing more:
   the hub cannot run anything, and cannot reach a PC or a project.
-- A PC's own office listens on that PC only.
+- A PC's own office listens on that PC only. Its `/mcp` only passes a call on to the hub, with the token the caller
+  sent: it never adds the PC's own token.
+- Builder mode keeps the token in the browser's local storage. Use it on your own computer, and forget it there when done.
 - It shows task titles, tool names, short file paths and the one-line description of a command. It does not show
   prompts, replies, file contents or command text, and the page never shows a project's folder. Things that look like
   secrets are masked, in tasks and in notes, as a second line of defence.
