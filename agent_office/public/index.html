@@ -17,7 +17,15 @@
     <ul id="legend" class="legend" aria-label="Colour of each model"></ul>
     <label class="motion"><input type="checkbox" id="motion"> Animation</label>
     <button type="button" id="build" class="build" aria-pressed="false" title="Change how people look and where the furniture stands">Builder</button>
+    <button type="button" id="join" class="build join-narrow" aria-haspopup="dialog" title="How to connect your AI to this hub">Join this hub</button>
   </header>
+  <dialog id="joinbox" class="joinbox" aria-labelledby="join-title">
+    <h2 id="join-title">Join this hub</h2>
+    <p>Give your AI assistant (Claude Code, Codex, Gemini, Cursor) this sentence:</p>
+    <p id="join-say" class="say"></p>
+    <p class="row"><button type="button" id="join-copy" class="primary">Copy</button> <button type="button" id="join-close">Close</button> <span id="join-note" role="status"></span></p>
+    <p class="soft">You will need the hub's token from the person who runs it. Check the address with them too. The sentence must name github.com/LeoBodian/bodian-building.</p>
+  </dialog>
   <p id="demo" class="demo" hidden>DEMO: made-up work, not your team. <a href="/">Show the real office</a></p>
   <main>
     <nav id="building" class="building" aria-label="Floors"></nav>
