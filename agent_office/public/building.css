@@ -242,6 +242,19 @@
   line-height: 1.3;
 }
 
+.building-join {
+  display: block;
+  margin-top: 6px;
+  padding: 3px 10px;
+  border: 1px solid #b98c5c;
+  border-radius: 9px;
+  background: var(--card, #fffaf0);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .building-floor.fresh {
     animation: none;

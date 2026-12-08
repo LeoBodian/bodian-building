@@ -354,8 +354,21 @@ function goTo(id) {
   receive(state);
 }
 addEventListener("hashchange", () => goTo(location.hash.slice(1)));
-const building = createBuilding($("building"), { onPick: goTo });
+const building = createBuilding($("building"), { onPick: goTo, onJoin: () => openJoin() });
 const builder = createBuilder({ side: $("side"), button: $("build"), demo, onChange: () => { drawnSide = ""; render(); } });
+
+// "Join this hub": the one sentence to give an AI, with this page's own address. Text only. It belongs on the hub's own
+// page: a PC that reports to a hub would give out its own address, and the state only says "ok" or "down", not the hub's
+// address, so such a PC hides the buttons (see receive).
+const joinBox = $("joinbox");
+$("join-say").textContent = `Clone https://github.com/LeoBodian/bodian-building and follow SETUP.md in it to join the hub at ${location.origin}.`;
+// Opened from the building's foot on a wide screen, and from the header on a narrow one, where the foot is hidden.
+function openJoin() { $("join-note").textContent = ""; joinBox.showModal(); $("join-copy").focus(); }
+$("join").addEventListener("click", openJoin);
+$("join-close").addEventListener("click", () => joinBox.close());
+$("join-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("join-say").textContent); $("join-note").textContent = "Copied"; } catch { $("join-note").textContent = "Select the sentence and copy it"; }
+});
 
 function receive(next) {
   state = next;
@@ -367,6 +380,7 @@ function receive(next) {
   desks = layout.seats;
   snapshot = def?.state ?? NOBODY;
   builder.sync(def);
+  document.body.classList.toggle("no-join", !demo && (Boolean(state.hub) || ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)));
   if (!demo) {
     if (state.hub === "down") setLink("Live on this PC. The hub cannot be reached", "down");
     else if (def?.state && def.offline) setLink("This floor's PC is not sending", "down");

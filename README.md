@@ -8,6 +8,14 @@ a building site and a few plainer ones. People dress for their floor, and every 
 
 ![A studio floor with departments, each with its own area and sign](docs/screenshots/witches.png)
 
+## Ask your AI to set it up
+
+Say this to Claude Code, Codex or another AI coding tool:
+
+> Clone https://github.com/LeoBodian/bodian-building and follow SETUP.md in it to set up my own Bodian Building.
+
+It runs the building on your PC (or on a server you own on your own network) and connects the AI tool to it. Nobody else's hub is needed.
+
 ## The themes
 
 | | |
@@ -45,7 +53,7 @@ Then open <http://localhost:4777>, or <http://localhost:4777/?demo=1> for the de
 does the same. It was made on Windows: the server and page run anywhere Node does, but the setup steps use `setx`
 and `%LOCALAPPDATA%`. On macOS or Linux, put the same variables in your shell profile. The office reads Claude Code's transcripts on that PC and shows the projects in `agent_office/floors.json`.
 
-To share one building between several PCs and people, host the hub on any machine with Docker and connect each PC to
+To share one building between several PCs, host the hub on any machine with Docker and connect each PC to
 it. `agent_office/README.md` says how, and how to add a project: open it in Claude Code and say **add this project to the
 hub**.
 

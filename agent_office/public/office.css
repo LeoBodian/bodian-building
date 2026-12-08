@@ -151,3 +151,15 @@ canvas:active { cursor: grabbing; }
   .chip { flex: none; }
   .dept-sign { font-size: 12px; padding: 0 8px 1px; }
 }
+
+.build.join-narrow { display: none; }
+@media (max-width: 900px) { .build.join-narrow { display: inline-block; } }
+.joinbox { max-width: min(460px, 92vw); padding: 18px 20px; border: 3px solid #8c5a3c; border-radius: 12px; background: var(--paper); color: var(--ink); }
+.joinbox::backdrop { background: rgba(51, 41, 31, .45); }
+.joinbox h2 { font-size: 17px; margin-bottom: 8px; }
+.joinbox .say { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); font-weight: 700; overflow-wrap: anywhere; user-select: all; }
+.joinbox .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.joinbox button { padding: 6px 14px; border: 1px solid #b98c5c; border-radius: 9px; background: var(--card); cursor: pointer; }
+.joinbox .primary { background: #8c5a3c; color: #fff; border-color: #8c5a3c; font-weight: 700; }
+.joinbox .soft { color: var(--soft); }
+.no-join .building-join, .no-join .build.join-narrow { display: none !important; }

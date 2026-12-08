@@ -21,7 +21,7 @@ function el(tag, props = {}, ...children) {
 
 const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
-export function createBuilding(root, { onPick } = {}) {
+export function createBuilding(root, { onPick, onJoin = () => {} } = {}) {
   const pick = typeof onPick === "function" ? onPick : () => {};
   // On a wide screen the DOM runs highest floor first, like the column the eye sees. When the building lies down it
   // runs ground floor first, so the keyboard travels left to right with the eye there too.
@@ -35,6 +35,10 @@ export function createBuilding(root, { onPick } = {}) {
   const ground = el("div", { className: "building-ground", attrs: { "aria-hidden": "true" } },
     el("span", { className: "building-door" }));
   const help = el("p", { className: "building-help", textContent: HELP });
+  // Joining from another PC starts here too: the page opens the sentence to give an AI.
+  const join = el("button", { className: "building-join", textContent: "Join this hub", attrs: { type: "button", "aria-haspopup": "dialog" } });
+  join.addEventListener("click", () => onJoin());
+  help.append(" ", join);
   root.append(roof, list, ground, help);
 
   const floors = new Map(); // id -> the nodes for one floor
