@@ -1,6 +1,6 @@
 :root {
   --paper: #fffaf0; --card: #ffffff; --ink: #33291f; --soft: #6f6152; --line: #e6d7bd; --accent: #c4573a;
-  --opus: #7a5cc8; --sonnet: #b9540f; --haiku: #1a7a70; --fable: #cf3f6c; --deepseek: #2f6fde; --codex: #3f4650; --unknown: #666b73;
+  --opus: #7a5cc8; --sonnet: #b9540f; --haiku: #1a7a70; --fable: #cf3f6c; --deepseek: #2f6fde; --codex: #3f4650; --gemini: #8a6a00; --unknown: #666b73;
   --good: #23774a; --bad: #b73232; --warn: #8a6206;
   font-family: "Segoe UI", system-ui, sans-serif; color: var(--ink);
 }
@@ -27,7 +27,7 @@ h1 { font-size: 19px; font-weight: 800; }
 .demo a { color: inherit; }
 
 [data-model="opus"] { --model: var(--opus); } [data-model="sonnet"] { --model: var(--sonnet); } [data-model="haiku"] { --model: var(--haiku); }
-[data-model="fable"] { --model: var(--fable); } [data-model="deepseek"] { --model: var(--deepseek); } [data-model="codex"] { --model: var(--codex); } [data-model="unknown"] { --model: var(--unknown); }
+[data-model="fable"] { --model: var(--fable); } [data-model="deepseek"] { --model: var(--deepseek); } [data-model="codex"] { --model: var(--codex); } [data-model="gemini"] { --model: var(--gemini); } [data-model="unknown"] { --model: var(--unknown); }
 
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: 214px minmax(0, 1fr) 350px; }
 .office { position: relative; overflow: hidden; min-width: 0; }

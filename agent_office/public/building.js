@@ -4,7 +4,7 @@
 
 const HELP = "To add a floor, ask Claude in that project to add it to the hub.";
 const TONES = new Set(["busy", "warn", "bad", "off"]);
-const FAMILIES = new Set(["opus", "sonnet", "haiku", "fable", "deepseek", "codex", "unknown"]);
+const FAMILIES = new Set(["opus", "sonnet", "haiku", "fable", "deepseek", "codex", "gemini", "unknown"]);
 
 // The app has a helper of the same shape; this one is local so the building has no imports of its own.
 function el(tag, props = {}, ...children) {

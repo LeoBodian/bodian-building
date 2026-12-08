@@ -9,7 +9,7 @@ const { clip } = require("./core");
 const { COLORS, MAX_DECOR, MAX_TEXT, PLACES, PROPS, atOf, decorOf, placeDecor, spotOf } = require("./public/decor.js");
 const { MAX_WEAR, PIECES, layoutOf } = require("./public/floors.js");
 
-const MODELS = ["deepseek", "sonnet", "opus", "haiku", "fable", "codex"];
+const MODELS = ["deepseek", "sonnet", "opus", "haiku", "fable", "codex", "gemini"];
 const MAX = { floors: 24, team: 18, folders: 4, notes: 20, dept: 24 };
 const ROLE = /^[a-z0-9][a-z0-9-]{0,19}$/;
 

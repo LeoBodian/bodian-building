@@ -13,7 +13,7 @@ on, and an example team. Read this before changing anything here.
 | `agent_office/core.js` | Turns transcripts and run logs into one floor's picture. Pure: no files, no clock |
 | `agent_office/public/` | The page: `app.js` (state to screen), `scene.js` (3D room), `people.js`, `floors.js`, `building.js`, `decor.js` (the furniture list and where it goes), `props.js` (how it is drawn) |
 | `agent_office/floors.json` | The floors a new hub starts with |
-| `deepseek_worker.js`, `codex_review.js` | Cheap workers and reviewers |
+| `worker.js`, `reviewer.js`, `antigravity_worker.js` | Workers and reviewers on the provider the owner chose; `deepseek_worker.js` and `codex_review.js` are the old names. Providers and setup: `README.md`, Workers and reviewers |
 | `businesses/<name>/` | One project's team files; `install.js` copies them into that project. `building/` is the example |
 
 ## Rules
@@ -62,7 +62,12 @@ git -c safe.directory=* worktree add --no-track -b <branch> ../bodian-building-w
 - Claude Code's transcript format is internal and changes. Unknown lines are skipped, never fatal.
 - If git reports dubious ownership (a shared or network drive), it needs `-c safe.directory=*`; the tools here already
   pass it.
-- DeepSeek workers see committed files only, have no shell, and send everything they read to DeepSeek.
+- Workers (other than the built-in subagents) see committed files only, have no shell, and send everything they read to the provider the owner chose. The Antigravity worker has a shell, but only in a sandbox and a folder of copies.
+- A worker or reviewer script never prints a key and removes keys and tokens from its child's environment. Keep it that way when adding a provider.
+- A worker never reads the checked-out ref's `.claude` folder (settings and hooks could redirect its key); the script deletes it from the copy. Keep it that way. Custom endpoints go through `endpoint.js`, which refuses a user name in the address.
+- A worker's patch never contains `.claude`, `.github`, `CLAUDE.md`, `CLAUDE.local.md` or `.mcp.json` files, at any depth: they steer a session or a build, so the Lead changes those by hand. The script also removes the ref's own versions of them from the copy before the Lead's rules go in, so a link in the ref cannot make that copy write elsewhere.
+- The Antigravity worker has a shell, so it gets an allowlist of environment variables, not a denylist, and refuses any folder that is in or holds a git checkout, a bare repository or any link or junction (within three levels).
+- To try a copy of the server, start it with `--hub none`: an empty `BODIAN_HUB_URL` does not stop it reporting to a hub set in the user's environment.
 - The 3D room is seen from one fixed angle. Labels sit in front of desks; moving a seat can hide a face.
 
 ## Needs the owner's go-ahead

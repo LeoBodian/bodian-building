@@ -113,7 +113,7 @@ const TOOLS = [
 ];
 
 // A built-in subagent can only be a Claude model; a role that usually runs on DeepSeek falls back to Sonnet there.
-const BUILT_IN = { deepseek: "sonnet", codex: "sonnet", fable: "opus" };
+const BUILT_IN = { deepseek: "sonnet", codex: "sonnet", gemini: "sonnet", fable: "opus" };
 const CAN_EDIT = (role) => !["assistant", "ops", "qa"].includes(role);
 
 function teamFiles(floor) {
@@ -148,13 +148,14 @@ function teamFiles(floor) {
       "",
       "- Do small or single-file work directly. Delegate when the work is sizeable or splits into independent parts.",
       ...(workers.length ? [
-        "- Default workers are DeepSeek V4.1 Flash, to save cost. Write the brief to a file in the scratchpad, then run",
-        `  \`node <path to bodian-building>/deepseek_worker.js <${workers.join("|")}> <brief-file> [--edit] [--ref <branch>]\``,
+        "- Use the workers the owner has set up (see Workers in the Bodian Building README); our suggestion is DeepSeek V4.1 Flash,",
+        "  to save cost. Write the brief to a file in the scratchpad, then run",
+        `  \`node <path to bodian-building>/worker.js <${workers.join("|")}> <brief-file> [--provider <name>] [--edit] [--ref <branch>]\``,
         "  from this folder (allow 10 minutes). They see only committed files, have no shell, and return a report;",
         "  `--edit` also returns a patch. Read the patch, `git apply` it, and run the tests yourself.",
       ] : []),
       "- Use the built-in `bodian-*` subagents when the job needs a shell or uncommitted work.",
-      "- The office shows a task by the `description` of an Agent call and the first line of a DeepSeek brief, so make",
+      "- The office shows a task by the `description` of an Agent call and the first line of a worker brief, so make",
       "  those say what the task is.",
       "- Use the `bodian-hub` tools to see the other floors, and `post_note` to tell the owner something is done or stuck.",
       "- Never have two agents editing the same file at once.",
