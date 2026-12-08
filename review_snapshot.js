@@ -5,7 +5,7 @@
 // Run it from the business's folder. It prints the id of a commit that is HEAD plus every change to a tracked file,
 // plus the new files named. No branch, no index and no file in the folder changes: the commit hangs loose and git
 // clears it away in time. A new file is left out unless it is named, so nothing ignored or secret gets in by accident.
-// Give the id to `codex_review.js HEAD <id>` or `deepseek_worker.js <role> <brief> --ref <id>`.
+// Give the id to `reviewer.js HEAD <id>` or `worker.js <role> <brief> --ref <id>`.
 "use strict";
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");

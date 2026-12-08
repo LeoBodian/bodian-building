@@ -8,7 +8,7 @@ import { MAX_WEAR, PIECES, layoutOf, themeOf, wearOf } from "./floors.js";
 import { personOf } from "./people.js";
 
 const KEY = "bodian-hub-token";
-const MODELS = { deepseek: "DeepSeek", sonnet: "Sonnet", opus: "Opus", haiku: "Haiku", fable: "Fable", codex: "Codex" };
+const MODELS = { deepseek: "DeepSeek", sonnet: "Sonnet", opus: "Opus", haiku: "Haiku", fable: "Fable", codex: "Codex", gemini: "Gemini" };
 const hex = (n) => `#${n.toString(16).padStart(6, "0")}`;
 const words = (name) => name.replaceAll("-", " ").replace(/^./, (c) => c.toUpperCase());
 

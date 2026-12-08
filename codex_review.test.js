@@ -5,7 +5,7 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { runTool } = require("./codex_review");
+const { runTool } = require("./reviewer");
 
 test("the reviewer's tools reach committed files and nothing else", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "team-review-"));

@@ -1,7 +1,7 @@
 // Turns two local records into one picture of who is working on what. Pure: no files, no clock, no network.
 //
 //   - Claude Code's own transcripts (the Lead and its built-in subagents)
-//   - the run logs deepseek_worker.js writes (the DeepSeek workers)
+//   - the run logs worker.js writes (the workers, on any provider)
 //
 // The transcript format is internal to Claude Code and may change, so anything unrecognised is skipped, never fatal.
 // Prompts, replies, file contents and command text never enter the state: only titles, tool names and targets.
@@ -57,9 +57,10 @@ function target(tool, input, roots = []) {
 
 function modelInfo(id) {
   const raw = String(id ?? "");
-  const family = /deepseek/i.test(raw) ? "deepseek" : (raw.match(/opus|sonnet|haiku|fable/i)?.[0].toLowerCase() ?? "unknown");
+  const family = /deepseek/i.test(raw) ? "deepseek" : /gemini/i.test(raw) ? "gemini" : (raw.match(/opus|sonnet|haiku|fable/i)?.[0].toLowerCase() ?? "unknown");
   if (/^openai\//i.test(raw)) return { family: "codex", name: clip(raw.replace(/^openai\//i, ""), 30) };
   if (family === "unknown") return { family, name: clip(raw, 30) || "Model unknown" };
+  if (family === "gemini") return { family, name: clip(raw.replace(/^google\//i, ""), 30) };
   if (family === "deepseek") return { family, name: /flash/i.test(raw) ? "DeepSeek V4.1 Flash" : clip(raw, 30) };
   const version = raw.match(/(?:opus|sonnet|haiku|fable)-(\d{1,2})(?!\d)(?:-(\d{1,2})(?!\d))?/i);
   const name = family[0].toUpperCase() + family.slice(1);

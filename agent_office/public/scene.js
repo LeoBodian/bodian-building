@@ -5,7 +5,7 @@ import { THEMES, layoutOf, tonesOf } from "./floors.js";
 import { createPerson, mesh, paint, personOf, softBox } from "./people.js";
 import { createProp } from "./props.js";
 
-export const MODEL_COLORS = { opus: "#7a5cc8", sonnet: "#d9691e", haiku: "#1f8f83", fable: "#cf3f6c", deepseek: "#2f6fde", codex: "#3f4650", unknown: "#777c85" };
+export const MODEL_COLORS = { opus: "#7a5cc8", sonnet: "#d9691e", haiku: "#1f8f83", fable: "#cf3f6c", deepseek: "#2f6fde", codex: "#3f4650", gemini: "#c99a12", unknown: "#777c85" };
 
 const BUBBLES = { edit: ["✎", "#e07b1f"], shell: [">_", "#2f8f5b"], read: ["≡", "#2f7fd0"], search: ["⌕", "#7a5cc8"], delegate: ["➜", "#cf3f6c"], other: ["•", "#777c85"], ask: ["?", "#d09b12"] };
 const SIGNS = { "needs-owner": ["!", "#d09b12"], stalled: ["?", "#777c85"], failed: ["✕", "#c23b3b"], timeout: ["⧗", "#c23b3b"], lost: ["✕", "#c23b3b"], unstarted: ["✕", "#c23b3b"], done: ["✓", "#2f8f5b"], think: ["…", "#5b6472"] };

@@ -9,7 +9,7 @@ import { demoState } from "./demo.js";
 
 const $ = (id) => document.getElementById(id);
 const demo = new URLSearchParams(location.search).has("demo");
-const MODELS = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", fable: "Fable", deepseek: "DeepSeek", codex: "Codex" };
+const MODELS = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", fable: "Fable", deepseek: "DeepSeek", codex: "Codex", gemini: "Gemini" };
 const ACTIVE = new Set(["assigned", "working", "stalled"]);
 const TINY = 28; // pixels to a unit of floor, below which labels shrink to dots
 const BAD = new Set(["failed", "timeout", "lost", "unstarted"]);

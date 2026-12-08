@@ -6,6 +6,8 @@ which task went to whom, what each one is doing now, and on which model.
 **Open it:** once it is hosted (see below), any device on your network opens it at that address. On a PC,
 double-click `open.cmd` (or run `node agent_office/server.js`) and go to <http://localhost:4777>; that also sends this
 PC's work to the hub. Add `?demo=1` to either address to see a made-up day; a red banner marks it.
+To try a copy without reporting anywhere, start it with `node agent_office/server.js --hub none`: an empty `BODIAN_HUB_URL` does
+not stop it, because it falls back to the user's environment.
 
 - The building on the left lists the floors, ground floor at the bottom. A window lights up in the colour of the model
   working at that desk. Click a floor to go there; `/#<id>` opens straight on that floor.
@@ -130,7 +132,7 @@ PC. Anything else that speaks MCP over HTTP connects the same way: `POST /mcp` w
 | Who | Read from |
 |---|---|
 | The Lead and built-in subagents | Claude Code's own transcripts in `~/.claude/projects/`, on the PC that has the project |
-| DeepSeek workers and the reviewer | Small logs they write to `%LOCALAPPDATA%\bodian-agent-office\runs`, kept 7 days |
+| Workers and the reviewer, on any provider | Small logs they write to `%LOCALAPPDATA%\bodian-agent-office\runs`, kept 7 days |
 | Floors, teams and notes | The hub's own list, `data/floors.json` on the server, changed only through the tools |
 
 A PC reads the transcripts of every floor whose folder is on it, for the last 24 hours, and sends the hub the finished

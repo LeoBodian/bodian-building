@@ -1,6 +1,6 @@
 ---
 name: bodian-developer
-description: "Use when: the hub's server side or the team's tools need work - server.js, registry.js, mcp.js, core.js, the report from a PC, the DeepSeek worker, the reviewer, install.js, or their tests. Trigger words: server, API, MCP, tool, registry, floor, report, token, worker, install, test."
+description: "Use when: the hub's server side or the team's tools need work - server.js, registry.js, mcp.js, core.js, the report from a PC, the workers, the reviewer, install.js, or their tests. Trigger words: server, API, MCP, tool, registry, floor, report, token, worker, install, test."
 tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell
 model: sonnet
 ---
